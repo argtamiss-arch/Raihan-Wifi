@@ -25,5 +25,18 @@
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-900 dark:selection:text-emerald-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      setTimeout(function () {
+        if (window.__RAIHAN_MOUNTED__) return;
+        var root = document.getElementById('root');
+        if (!root || root.children.length > 0) return;
+        root.innerHTML =
+          '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:48px auto;padding:24px;border:1px solid #cbd5e1;border-radius:14px;background:#ffffff;color:#0f172a;line-height:1.6">' +
+          '<h2 style="margin:0 0 8px;font-size:18px;font-weight:700">Raihan WiFi Zone — Build Required</h2>' +
+          '<p style="margin:0 0 10px;font-size:14px;color:#475569">If you are seeing this on GitHub Pages, make sure <strong>Settings → Pages → Source</strong> is set to <strong>GitHub Actions</strong> (so Vite builds <code>dist/</code> instead of serving raw source files).</p>' +
+          '<p style="margin:0;font-size:13px;color:#065f46">গিটহাব পেজের <strong>Settings → Pages → Source</strong> থেকে <strong>GitHub Actions</strong> সিলেক্ট করে রি-রান দিন।</p>' +
+          '</div>';
+      }, 3000);
+    </script>
   </body>
 </html>

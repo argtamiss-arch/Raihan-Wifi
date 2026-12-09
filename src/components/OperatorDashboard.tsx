@@ -112,7 +112,6 @@ export function OperatorDashboard({
   const [hotspotTitle, setHotspotTitle] = useState(user.business_name || 'Raihan WiFi Zone');
   const [routerModelId, setRouterModelId] = useState('rm_archer_c6_v3');
   const [macAddress, setMacAddress] = useState('');
-  const [lanIp, setLanIp] = useState('192.168.1.1');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [cmdFlavor, setCmdFlavor] = useState<'wget' | 'curl'>('wget');
   const [portalRouter, setPortalRouter] = useState<RouterDevice | null>(null);
@@ -320,7 +319,6 @@ export function OperatorDashboard({
           hotspot_title: hotspotTitle,
           router_model_id: routerModelId,
           mac_address: macAddress,
-          lan_ip: lanIp,
         }),
       });
       if (firebaseUid && res.router) {
@@ -1389,7 +1387,7 @@ export function OperatorDashboard({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                       Router Name
@@ -1436,24 +1434,13 @@ export function OperatorDashboard({
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                       Physical MAC Address
                     </label>
-                    <input
-                      type="text"
-                      required
-                      value={macAddress}
-                      onChange={(e) => setMacAddress(e.target.value)}
-                      placeholder="B0:95:75:AA:11:22"
-                      className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                      LAN IP
-                    </label>
                     <div className="flex gap-2">
                       <input
                         type="text"
-                        value={lanIp}
-                        onChange={(e) => setLanIp(e.target.value)}
+                        required
+                        value={macAddress}
+                        onChange={(e) => setMacAddress(e.target.value)}
+                        placeholder="B0:95:75:AA:11:22"
                         className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm"
                       />
                       <button
