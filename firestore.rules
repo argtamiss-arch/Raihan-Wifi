@@ -1,0 +1,254 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'argtamiss@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'businessName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'businessName', 'bkashNumber', 'nagadNumber', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+        && (!('bkashNumber' in data) || (data.bkashNumber is string && data.bkashNumber.size() <= 24))
+        && (!('nagadNumber' in data) || (data.nagadNumber is string && data.nagadNumber.size() <= 24))
+        && data.role in ['operator', 'admin']
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRouterDevice(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'name', 'hotspotTitle', 'routerModelId', 'macAddress', 'deviceToken', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'hotspotTitle', 'routerModelId', 'macAddress', 'deviceToken', 'lanIp', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.hotspotTitle is string && data.hotspotTitle.size() >= 1 && data.hotspotTitle.size() <= 120
+        && data.routerModelId is string && data.routerModelId.size() >= 1 && data.routerModelId.size() <= 64
+        && data.macAddress is string && data.macAddress.size() >= 11 && data.macAddress.size() <= 17
+        && data.deviceToken is string && data.deviceToken.size() >= 6 && data.deviceToken.size() <= 64
+        && (!('lanIp' in data) || (data.lanIp is string && data.lanIp.size() <= 45))
+        && data.status in ['online', 'offline']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'code', 'validityMinutes', 'downloadKbps', 'uploadKbps', 'maxDevices', 'priceBdt', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'code', 'validityMinutes', 'downloadKbps', 'uploadKbps', 'maxDevices', 'priceBdt', 'status', 'createdAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 32
+        && data.validityMinutes is number && data.validityMinutes >= 15
+        && data.downloadKbps is number && data.downloadKbps >= 256
+        && data.uploadKbps is number && data.uploadKbps >= 128
+        && data.maxDevices is number && data.maxDevices >= 1 && data.maxDevices <= 10
+        && data.priceBdt is number && data.priceBdt >= 0
+        && data.status in ['unused', 'active', 'expired']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWifiPackage(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'nameEn', 'nameBn', 'validityMinutes', 'priceBdt', 'downloadMbps', 'uploadMbps', 'maxDevices', 'isActive', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'nameEn', 'nameBn', 'validityMinutes', 'priceBdt', 'downloadMbps', 'uploadMbps', 'maxDevices', 'isActive', 'createdAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
+        && data.nameBn is string && data.nameBn.size() >= 1 && data.nameBn.size() <= 80
+        && data.validityMinutes is number && data.validityMinutes >= 15
+        && data.priceBdt is number && data.priceBdt >= 1
+        && data.downloadMbps is number && data.downloadMbps >= 1
+        && data.uploadMbps is number && data.uploadMbps >= 1
+        && data.maxDevices is number && data.maxDevices >= 1 && data.maxDevices <= 10
+        && data.isActive is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPayment(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'planId', 'method', 'senderNumber', 'transactionId', 'amountBdt', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'planId', 'method', 'senderNumber', 'transactionId', 'amountBdt', 'status', 'createdAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 64
+        && data.method in ['bkash', 'nagad']
+        && data.senderNumber is string && data.senderNumber.size() >= 6 && data.senderNumber.size() <= 24
+        && data.transactionId is string && data.transactionId.size() >= 4 && data.transactionId.size() <= 64
+        && data.amountBdt is number && data.amountBdt >= 1
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTelegramConfig(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'botToken', 'chatId', 'notifyRouterOffline', 'notifyVoucherUsed', 'notifySubscriptionExpiry', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'botToken', 'chatId', 'notifyRouterOffline', 'notifyVoucherUsed', 'notifySubscriptionExpiry', 'isActive', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.botToken is string && data.botToken.size() <= 160
+        && data.chatId is string && data.chatId.size() <= 64
+        && data.notifyRouterOffline is bool
+        && data.notifyVoucherUsed is bool
+        && data.notifySubscriptionExpiry is bool
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection test probe
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admin marker documents
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+    }
+
+    // User Profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'operator'
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'businessName', 'bkashNumber', 'nagadNumber', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+
+      match /routers/{routerId} {
+        allow get: if isValidId(userId) && isValidId(routerId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerUid == userId;
+        allow create: if isValidId(userId) && isValidId(routerId)
+          && isOwner(userId)
+          && isValidRouterDevice(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(routerId)
+          && (isOwner(userId) || isAdmin())
+          && isValidRouterDevice(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'hotspotTitle', 'lanIp', 'status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(routerId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /vouchers/{voucherId} {
+        allow get: if isValidId(userId) && isValidId(voucherId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerUid == userId;
+        allow create: if isValidId(userId) && isValidId(voucherId)
+          && isOwner(userId)
+          && isValidVoucher(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(voucherId)
+          && (isOwner(userId) || isAdmin())
+          && isValidVoucher(incoming(), userId)
+          && (existing().status != 'expired' || isAdmin())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if isValidId(userId) && isValidId(voucherId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /wifiPackages/{packageId} {
+        allow get: if isValidId(userId) && isValidId(packageId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerUid == userId;
+        allow create: if isValidId(userId) && isValidId(packageId)
+          && isOwner(userId)
+          && isValidWifiPackage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(packageId)
+          && (isOwner(userId) || isAdmin())
+          && isValidWifiPackage(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['priceBdt', 'downloadMbps', 'uploadMbps', 'validityMinutes', 'isActive']);
+        allow delete: if isValidId(userId) && isValidId(packageId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isValidId(userId) && isValidId(paymentId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerUid == userId;
+        allow create: if isValidId(userId) && isValidId(paymentId)
+          && isOwner(userId)
+          && isValidPayment(incoming(), userId)
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(paymentId)
+          && isAdmin()
+          && isValidPayment(incoming(), userId)
+          && existing().status == 'pending'
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if false;
+      }
+
+      match /telegramConfig/{configId} {
+        allow get: if isValidId(userId) && isValidId(configId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(configId)
+          && isOwner(userId)
+          && isValidTelegramConfig(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(configId)
+          && (isOwner(userId) || isAdmin())
+          && isValidTelegramConfig(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['botToken', 'chatId', 'notifyRouterOffline', 'notifyVoucherUsed', 'notifySubscriptionExpiry', 'isActive', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+  }
+}

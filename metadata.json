@@ -1,0 +1,6 @@
+{
+  "name": "Raihan WiFi Zone",
+  "description": "Cloud WiFi Hotspot & OpenWrt Voucher Management SaaS (রায়হান ওয়াইফাই জোন) with bKash/Nagad billing and Telegram alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

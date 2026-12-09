@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
+import { auth } from './firebase';
+import { apiFetch, getStoredToken, setStoredToken } from './lib/api';
+import type { AuthUser, Plan, RouterModel, WifiPackage } from './types';
+import { LandingPage } from './components/LandingPage';
+import { AuthModal } from './components/AuthModal';
+import { OperatorDashboard } from './components/OperatorDashboard';
+import { AdminDashboard } from './components/AdminDashboard';
+
+export default function App() {
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('raihan_wifi_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [routerModels, setRouterModels] = useState<RouterModel[]>([]);
+  const [defaultPackages, setDefaultPackages] = useState<WifiPackage[]>([]);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [firebaseReady, setFirebaseReady] = useState(false);
+  const [view, setView] = useState<'landing' | 'console'>('landing');
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [initializing, setInitializing] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      setFirebaseReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem('raihan_wifi_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    async function bootstrap() {
+      try {
+        const catalog = await apiFetch<{
+          plans: Plan[];
+          router_models: RouterModel[];
+          default_packages?: WifiPackage[];
+        }>('/api/public/catalog');
+        setPlans(catalog.plans);
+        setRouterModels(catalog.router_models);
+        setDefaultPackages(catalog.default_packages || []);
+      } catch {
+        // catalog fallback handled gracefully
+      }
+
+      const token = getStoredToken();
+      if (token) {
+        try {
+          const me = await apiFetch<{ user: AuthUser }>('/api/auth/me');
+          setUser(me.user);
+          setView('console');
+        } catch {
+          setStoredToken(null);
+        }
+      }
+      setInitializing(false);
+    }
+
+    void bootstrap();
+  }, []);
+
+  async function handleLogout() {
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore logout error
+    }
+    try {
+      if (auth.currentUser) {
+        await signOut(auth);
+      }
+    } catch {
+      // ignore firebase signout error
+    }
+    setStoredToken(null);
+    setUser(null);
+    setView('landing');
+  }
+
+  if (initializing) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+        <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
+          Loading Raihan WiFi Zone...
+        </div>
+      </div>
+    );
+  }
+
+  if (view === 'console' && user) {
+    if (user.role === 'admin') {
+      return (
+        <AdminDashboard
+          user={user}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((d) => !d)}
+          onBackToLanding={() => setView('landing')}
+          onLogout={handleLogout}
+        />
+      );
+    }
+
+    return (
+      <OperatorDashboard
+        user={user}
+        firebaseUid={firebaseReady && firebaseUser?.emailVerified ? firebaseUser.uid : null}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((d) => !d)}
+        onBackToLanding={() => setView('landing')}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  return (
+    <>
+      <LandingPage
+        plans={plans}
+        routerModels={routerModels}
+        defaultPackages={defaultPackages}
+        user={user}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((d) => !d)}
+        onOpenAuth={(mode) => {
+          setAuthMode(mode);
+          setAuthModalOpen(true);
+        }}
+        onEnterConsole={() => setView('console')}
+      />
+      <AuthModal
+        isOpen={authModalOpen}
+        initialMode={authMode}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={(authedUser) => {
+          setUser(authedUser);
+          setAuthModalOpen(false);
+          setView('console');
+        }}
+      />
+    </>
+  );
+}

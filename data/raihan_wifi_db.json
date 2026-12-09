@@ -1,0 +1,482 @@
+{
+  "users": [
+    {
+      "id": "usr_admin_01",
+      "name": "Super Admin",
+      "email": "admin@raihanwifi.com",
+      "phone": "01700-000001",
+      "password_hash": "bc64e87cd20ca197cca69afdfc2bc70c:f3b1274e1b8187a8cfb369cf3c77fd8f6c4aecc64b34dfceca4f4b450c2eeee3bbccf07885cbb7eaf462a855e810fb7e518a2b2264ea4d1306628a192eb6e760",
+      "role": "admin",
+      "status": "active",
+      "business_name": "Raihan WiFi Zone HQ",
+      "created_at": "2026-10-10T08:42:54.483Z"
+    },
+    {
+      "id": "usr_op_raihan",
+      "name": "Raihan Ahmed",
+      "email": "raihan@raihanwifi.com",
+      "phone": "01711-223344",
+      "password_hash": "3a01e0dee67eb8e15d85e26be4214cfc:bd44f9778a1cd97f38a1c275549bd5926218c7c62009499f1349160da157ed25fc088b3c167b9f8f25577ef0a975d32430b2ca648477b3355503b620bb126a25",
+      "role": "operator",
+      "status": "active",
+      "business_name": "Raihan Cyber & Hotspot Zone",
+      "created_at": "2026-11-11T08:42:54.483Z"
+    },
+    {
+      "id": "usr_op_karim",
+      "name": "Karim Uddin",
+      "email": "karim@dhakawifi.com",
+      "phone": "01819-556677",
+      "password_hash": "7d4240e04987549404401ba7d0db1290:d0b39b7d88c925eb9c0b7162f27f291ed6f17568d4d55ffa1b967a8c332fa45408ea588ed6070d03deaf87b63e9a68b9bffc658b2dedaa5babf977c8ffd520b7",
+      "role": "operator",
+      "status": "active",
+      "business_name": "Mirpur Student WiFi",
+      "created_at": "2026-11-27T08:42:54.483Z"
+    }
+  ],
+  "router_models": [
+    {
+      "id": "rm_archer_c6_v3",
+      "brand": "TP-Link",
+      "model_name": "Archer C6",
+      "hardware_version": "v3 / v3.2",
+      "min_ram_mb": 128,
+      "flash_mb": 16,
+      "architecture": "ramips/mt7621",
+      "openwrt_version": "23.05.5 / 24.10",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt7621&id=tplink_archer-c6-v3",
+      "is_supported": true,
+      "notes": "Best value Gigabit Dual-Band router in BD. Runs smoothly with full tc QoS."
+    },
+    {
+      "id": "rm_archer_c50_v4",
+      "brand": "TP-Link",
+      "model_name": "Archer C50",
+      "hardware_version": "v4 / v5 / v6",
+      "min_ram_mb": 64,
+      "flash_mb": 8,
+      "architecture": "ramips/mt76x8",
+      "openwrt_version": "23.05.5",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt76x8&id=tplink_archer-c50-v4",
+      "is_supported": true,
+      "notes": "Popular budget dual-band hotspot router. Lightweight uhttpd portal fits easily in 8MB flash."
+    },
+    {
+      "id": "rm_wr841n_v13",
+      "brand": "TP-Link",
+      "model_name": "TL-WR841N",
+      "hardware_version": "v13 / v14",
+      "min_ram_mb": 64,
+      "flash_mb": 8,
+      "architecture": "ramips/mt76x8",
+      "openwrt_version": "22.03.7 / 23.05.5",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt76x8&id=tplink_tl-wr841n-v13",
+      "is_supported": true,
+      "notes": "Only v13/v14 (64MB RAM, 8MB flash) supported. Older v8–v12 (4MB flash) are not recommended."
+    },
+    {
+      "id": "rm_wr841n_v11",
+      "brand": "TP-Link",
+      "model_name": "TL-WR841N (Legacy)",
+      "hardware_version": "v8 - v12",
+      "min_ram_mb": 32,
+      "flash_mb": 4,
+      "architecture": "ath79/tiny",
+      "openwrt_version": "19.07.10 (EOL)",
+      "openwrt_firmware_url": "https://openwrt.org/supported_devices/432_warning",
+      "is_supported": false,
+      "notes": "4MB Flash is too small for modern OpenWrt 23.05+. Upgrade to v13+ or Archer C50/C6."
+    },
+    {
+      "id": "rm_mi_4a_giga",
+      "brand": "Xiaomi",
+      "model_name": "Mi Router 4A Gigabit",
+      "hardware_version": "R4AG / v1 / v2",
+      "min_ram_mb": 128,
+      "flash_mb": 16,
+      "architecture": "ramips/mt7621",
+      "openwrt_version": "23.05.5 / 24.10",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt7621&id=xiaomi_mi-router-4a-gigabit",
+      "is_supported": true,
+      "notes": "High performance MT7621 CPU, handles 50+ concurrent hotspot users easily."
+    },
+    {
+      "id": "rm_cudy_wr1300",
+      "brand": "Cudy",
+      "model_name": "WR1300 / WR2100",
+      "hardware_version": "v1 / v2",
+      "min_ram_mb": 128,
+      "flash_mb": 16,
+      "architecture": "ramips/mt7621",
+      "openwrt_version": "23.05.5 / 24.10",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt7621&id=cudy_wr1300",
+      "is_supported": true,
+      "notes": "Factory web UI allows direct OpenWrt sysupgrade upload without TFTP."
+    },
+    {
+      "id": "rm_mercusys_mr70x",
+      "brand": "Mercusys",
+      "model_name": "MR70X (AX1800)",
+      "hardware_version": "v1",
+      "min_ram_mb": 256,
+      "flash_mb": 16,
+      "architecture": "ramips/mt7621",
+      "openwrt_version": "23.05.5 / 24.10",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt7621&id=mercusys_mr70x",
+      "is_supported": true,
+      "notes": "Wi-Fi 6 AX1800 powerhouse for busy cafes, dormitories, and market zones."
+    },
+    {
+      "id": "rm_gl_mt300n",
+      "brand": "GL.iNet",
+      "model_name": "GL-MT300N-V2 (Mango)",
+      "hardware_version": "v2",
+      "min_ram_mb": 128,
+      "flash_mb": 16,
+      "architecture": "ramips/mt76x8",
+      "openwrt_version": "23.05.5",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt76x8&id=glinet_gl-mt300n-v2",
+      "is_supported": true,
+      "notes": "Ships with OpenWrt pre-installed out of the box. Plug and run script."
+    },
+    {
+      "id": "rm_dlink_dir825",
+      "brand": "D-Link",
+      "model_name": "DIR-825",
+      "hardware_version": "Rev. B1 / G1 / R1",
+      "min_ram_mb": 64,
+      "flash_mb": 16,
+      "architecture": "ath79/generic",
+      "openwrt_version": "23.05.5",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ath79%2Fgeneric&id=dlink_dir-825-b1",
+      "is_supported": true,
+      "notes": "Durable dual-band router with reliable ath79 wireless driver."
+    },
+    {
+      "id": "rm_totolink_x5000r",
+      "brand": "Totolink",
+      "model_name": "X5000R (AX1800)",
+      "hardware_version": "v1",
+      "min_ram_mb": 256,
+      "flash_mb": 16,
+      "architecture": "ramips/mt7621",
+      "openwrt_version": "23.05.5",
+      "openwrt_firmware_url": "https://firmware-selector.openwrt.org/?version=23.05.5&target=ramips%2Fmt7621&id=totolink_x5000r",
+      "is_supported": true,
+      "notes": "Supports 80+ simultaneous Wi-Fi 6 clients with clean bandwidth shaping."
+    }
+  ],
+  "plans": [
+    {
+      "id": "plan_free",
+      "name": "Free Starter",
+      "name_bn": "ফ্রি স্টার্টার",
+      "slug": "free-starter",
+      "audience": "For testing a single local hotspot",
+      "price_bdt": 0,
+      "duration_days": 30,
+      "max_routers": 1,
+      "monthly_voucher_limit": 50,
+      "is_free": true,
+      "features": [
+        "1 OpenWrt Router Connected",
+        "50 Vouchers per Month",
+        "Lightweight Captive Portal (<6 KB)",
+        "Speed Limit & Session Timeout"
+      ]
+    },
+    {
+      "id": "plan_growth",
+      "name": "Growth Hotspot",
+      "name_bn": "গ্রোথ হটস্পট",
+      "slug": "growth-hotspot",
+      "audience": "For cafes, student hostels & shops",
+      "price_bdt": 490,
+      "duration_days": 30,
+      "max_routers": 5,
+      "monthly_voucher_limit": 1000,
+      "is_free": false,
+      "features": [
+        "Up to 5 OpenWrt Routers",
+        "1,000 Vouchers per Month",
+        "Telegram Offline & Sales Alerts",
+        "A4 & 58mm Thermal Voucher Printing"
+      ]
+    },
+    {
+      "id": "plan_pro",
+      "name": "ISP Pro Zone",
+      "name_bn": "আইএসপি প্রো জোন",
+      "slug": "isp-pro-zone",
+      "audience": "For multi-zone WiFi resellers & ISPs",
+      "price_bdt": 1490,
+      "duration_days": 30,
+      "max_routers": 25,
+      "monthly_voucher_limit": 10000,
+      "is_free": false,
+      "features": [
+        "Up to 25 OpenWrt Routers",
+        "10,000 Vouchers per Month",
+        "Bulk CSV Export & Custom Portal Title",
+        "Priority bKash / Nagad Activation"
+      ]
+    }
+  ],
+  "subscriptions": [
+    {
+      "id": "sub_raihan_01",
+      "user_id": "usr_op_raihan",
+      "plan_id": "plan_growth",
+      "starts_at": "2026-11-27T08:42:54.483Z",
+      "ends_at": "2026-12-27T08:42:54.483Z",
+      "vouchers_used_this_cycle": 14,
+      "status": "active"
+    },
+    {
+      "id": "sub_karim_01",
+      "user_id": "usr_op_karim",
+      "plan_id": "plan_free",
+      "starts_at": "2026-11-29T08:42:54.483Z",
+      "ends_at": "2026-12-29T08:42:54.483Z",
+      "vouchers_used_this_cycle": 8,
+      "status": "active"
+    }
+  ],
+  "payments": [
+    {
+      "id": "pay_01",
+      "user_id": "usr_op_raihan",
+      "plan_id": "plan_growth",
+      "method": "bkash",
+      "sender_number": "01711223344",
+      "transaction_id": "BKH9X72M4Q",
+      "amount_bdt": 490,
+      "status": "approved",
+      "admin_note": "Verified bKash merchant payment",
+      "created_at": "2026-11-27T08:42:54.483Z",
+      "reviewed_at": "2026-11-27T08:57:54.483Z"
+    },
+    {
+      "id": "pay_02",
+      "user_id": "usr_op_karim",
+      "plan_id": "plan_growth",
+      "method": "nagad",
+      "sender_number": "01819556677",
+      "transaction_id": "NGD44K81LP",
+      "amount_bdt": 490,
+      "status": "pending",
+      "admin_note": "",
+      "created_at": "2026-12-09T06:42:54.483Z",
+      "reviewed_at": null
+    }
+  ],
+  "routers": [
+    {
+      "id": "rtr_raihan_cafe",
+      "user_id": "usr_op_raihan",
+      "router_model_id": "rm_archer_c6_v3",
+      "name": "Uttara Cafe Main Router",
+      "hotspot_title": "Raihan WiFi Zone - Uttara",
+      "mac_address": "B0:95:75:4A:12:9C",
+      "device_token": "rwz_demo_uttara_c6_8812a",
+      "firmware_info": "OpenWrt 23.05.5 r24106 · fw4",
+      "ram_total_mb": 128,
+      "lan_ip": "192.168.10.1",
+      "last_heartbeat_at": "2026-12-09T08:42:59.420Z",
+      "status": "online",
+      "created_at": "2026-11-19T08:42:54.483Z"
+    },
+    {
+      "id": "rtr_raihan_hostel",
+      "user_id": "usr_op_raihan",
+      "router_model_id": "rm_archer_c50_v4",
+      "name": "Student Mess Floor-2",
+      "hotspot_title": "Raihan WiFi - Hostel",
+      "mac_address": "50:C7:BF:21:8D:04",
+      "device_token": "rwz_demo_hostel_c50_4491b",
+      "firmware_info": "OpenWrt 23.05.5 · fw4",
+      "ram_total_mb": 64,
+      "lan_ip": "192.168.20.1",
+      "last_heartbeat_at": "2026-12-09T08:18:54.483Z",
+      "status": "offline",
+      "created_at": "2026-11-24T08:42:54.483Z"
+    },
+    {
+      "id": "rtr_karim_mirpur",
+      "user_id": "usr_op_karim",
+      "router_model_id": "rm_mi_4a_giga",
+      "name": "Mirpur-10 Study Hub",
+      "hotspot_title": "Mirpur Student WiFi",
+      "mac_address": "88:C3:97:71:3E:A0",
+      "device_token": "rwz_demo_mirpur_4a_1120z",
+      "firmware_info": "OpenWrt 24.10.0 · apk",
+      "ram_total_mb": 128,
+      "lan_ip": "192.168.1.1",
+      "last_heartbeat_at": "2026-12-09T08:42:34.483Z",
+      "status": "online",
+      "created_at": "2026-11-30T08:42:54.483Z"
+    }
+  ],
+  "vouchers": [
+    {
+      "id": "vch_01",
+      "user_id": "usr_op_raihan",
+      "router_id": "rtr_raihan_cafe",
+      "code": "RWZ24H99",
+      "validity_minutes": 1440,
+      "download_kbps": 10240,
+      "upload_kbps": 5120,
+      "max_devices": 1,
+      "price_bdt": 20,
+      "status": "active",
+      "activated_at": "2026-12-09T05:42:54.483Z",
+      "expires_at": "2026-12-10T05:42:54.483Z",
+      "created_at": "2026-12-05T08:42:54.483Z"
+    },
+    {
+      "id": "vch_02",
+      "user_id": "usr_op_raihan",
+      "router_id": "rtr_raihan_cafe",
+      "code": "RWZ7D500",
+      "validity_minutes": 10080,
+      "download_kbps": 15360,
+      "upload_kbps": 8192,
+      "max_devices": 2,
+      "price_bdt": 80,
+      "status": "active",
+      "activated_at": "2026-12-08T04:42:54.483Z",
+      "expires_at": "2026-12-15T04:42:54.483Z",
+      "created_at": "2026-12-05T08:42:54.483Z"
+    },
+    {
+      "id": "vch_03",
+      "user_id": "usr_op_raihan",
+      "router_id": null,
+      "code": "WIFI30D1",
+      "validity_minutes": 43200,
+      "download_kbps": 20480,
+      "upload_kbps": 10240,
+      "max_devices": 2,
+      "price_bdt": 250,
+      "status": "unused",
+      "activated_at": null,
+      "expires_at": null,
+      "created_at": "2026-12-07T08:42:54.483Z"
+    },
+    {
+      "id": "vch_04",
+      "user_id": "usr_op_raihan",
+      "router_id": null,
+      "code": "CAFE2H88",
+      "validity_minutes": 120,
+      "download_kbps": 8192,
+      "upload_kbps": 4096,
+      "max_devices": 1,
+      "price_bdt": 10,
+      "status": "unused",
+      "activated_at": null,
+      "expires_at": null,
+      "created_at": "2026-12-07T08:42:54.483Z"
+    },
+    {
+      "id": "vch_05",
+      "user_id": "usr_op_raihan",
+      "router_id": null,
+      "code": "NET1D420",
+      "validity_minutes": 1440,
+      "download_kbps": 10240,
+      "upload_kbps": 5120,
+      "max_devices": 1,
+      "price_bdt": 20,
+      "status": "unused",
+      "activated_at": null,
+      "expires_at": null,
+      "created_at": "2026-12-08T08:42:54.483Z"
+    },
+    {
+      "id": "vch_06",
+      "user_id": "usr_op_raihan",
+      "router_id": "rtr_raihan_cafe",
+      "code": "OLD9H112",
+      "validity_minutes": 540,
+      "download_kbps": 5120,
+      "upload_kbps": 2048,
+      "max_devices": 1,
+      "price_bdt": 15,
+      "status": "expired",
+      "activated_at": "2026-12-07T20:42:54.483Z",
+      "expires_at": "2026-12-08T05:42:54.483Z",
+      "created_at": "2026-12-04T08:42:54.483Z"
+    },
+    {
+      "id": "vch_karim_01",
+      "user_id": "usr_op_karim",
+      "router_id": "rtr_karim_mirpur",
+      "code": "MRP9911A",
+      "validity_minutes": 1440,
+      "download_kbps": 10240,
+      "upload_kbps": 5120,
+      "max_devices": 1,
+      "price_bdt": 20,
+      "status": "unused",
+      "activated_at": null,
+      "expires_at": null,
+      "created_at": "2026-12-08T08:42:54.483Z"
+    }
+  ],
+  "hotspot_sessions": [
+    {
+      "id": "ses_01",
+      "user_id": "usr_op_raihan",
+      "voucher_id": "vch_01",
+      "router_id": "rtr_raihan_cafe",
+      "client_mac": "A4:83:E7:22:91:0F",
+      "client_ip": "192.168.10.114",
+      "bytes_in": 148291040,
+      "bytes_out": 24910220,
+      "started_at": "2026-12-09T05:42:54.483Z",
+      "expires_at": "2026-12-10T05:42:54.483Z",
+      "is_active": true
+    },
+    {
+      "id": "ses_02",
+      "user_id": "usr_op_raihan",
+      "voucher_id": "vch_02",
+      "router_id": "rtr_raihan_cafe",
+      "client_mac": "DC:A9:04:6B:19:44",
+      "client_ip": "192.168.10.128",
+      "bytes_in": 521940100,
+      "bytes_out": 68410200,
+      "started_at": "2026-12-08T04:42:54.483Z",
+      "expires_at": "2026-12-15T04:42:54.483Z",
+      "is_active": true
+    },
+    {
+      "id": "ses_03",
+      "user_id": "usr_op_karim",
+      "voucher_id": "vch_karim_01",
+      "router_id": "rtr_karim_mirpur",
+      "client_mac": "F4:5C:89:11:AB:33",
+      "client_ip": "192.168.1.142",
+      "bytes_in": 84210500,
+      "bytes_out": 12800100,
+      "started_at": "2026-12-09T07:57:54.483Z",
+      "expires_at": "2026-12-10T07:42:54.483Z",
+      "is_active": true
+    }
+  ],
+  "telegram_configs": [
+    {
+      "id": "tg_raihan_01",
+      "user_id": "usr_op_raihan",
+      "bot_token": "",
+      "chat_id": "",
+      "notify_router_offline": true,
+      "notify_voucher_used": true,
+      "notify_subscription_expiry": true,
+      "is_active": false,
+      "last_tested_at": null
+    }
+  ],
+  "auth_tokens": []
+}
