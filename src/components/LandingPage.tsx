@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import type { AuthUser, Plan, RouterModel, WifiPackage } from '../types';
 import { CaptivePortalModal } from './CaptivePortalModal';
+import heroWifiImg from '../assets/images/hero_wifi_hotspot_1796805475160.jpg';
+import cafeHotspotImg from '../assets/images/operator_cafe_hotspot_1796805476295.jpg';
+import routerHardwareImg from '../assets/images/router_openwrt_hardware_1796805476569.jpg';
 
 interface LandingPageProps {
   plans: Plan[];
@@ -184,7 +187,7 @@ export function LandingPage({
               <div className="h-full min-h-[280px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-900">
                 {!heroImgError ? (
                   <img
-                    src="/src/assets/images/hero_wifi_hotspot_1796805475160.jpg"
+                    src={heroWifiImg}
                     alt="OpenWrt dual-band wireless router running Raihan WiFi Zone cloud hotspot"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgError(true)}
@@ -353,7 +356,7 @@ export function LandingPage({
                   <div className="flex-1 min-h-[260px]">
                     {!cafeImgError ? (
                       <img
-                        src="/src/assets/images/operator_cafe_hotspot_1796805476295.jpg"
+                        src={cafeHotspotImg}
                         alt="Students and cafe guests browsing on cloud-managed OpenWrt hotspot"
                         referrerPolicy="no-referrer"
                         onError={() => setCafeImgError(true)}
@@ -408,7 +411,7 @@ export function LandingPage({
               <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                 {!routerImgError ? (
                   <img
-                    src="/src/assets/images/router_openwrt_hardware_1796805476569.jpg"
+                    src={routerHardwareImg}
                     alt="Quad-antenna wireless router compatible with OpenWrt"
                     referrerPolicy="no-referrer"
                     onError={() => setRouterImgError(true)}

@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
 import { auth } from './firebase';
 import { apiFetch, getStoredToken, setStoredToken } from './lib/api';
+import {
+  FALLBACK_PACKAGES,
+  FALLBACK_PLANS,
+  FALLBACK_ROUTER_MODELS,
+} from './lib/fallbackCatalog';
 import type { AuthUser, Plan, RouterModel, WifiPackage } from './types';
 import { LandingPage } from './components/LandingPage';
 import { AuthModal } from './components/AuthModal';
@@ -16,9 +21,9 @@ export default function App() {
       return false;
     }
   });
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [routerModels, setRouterModels] = useState<RouterModel[]>([]);
-  const [defaultPackages, setDefaultPackages] = useState<WifiPackage[]>([]);
+  const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
+  const [routerModels, setRouterModels] = useState<RouterModel[]>(FALLBACK_ROUTER_MODELS);
+  const [defaultPackages, setDefaultPackages] = useState<WifiPackage[]>(FALLBACK_PACKAGES);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [firebaseReady, setFirebaseReady] = useState(false);
@@ -57,11 +62,11 @@ export default function App() {
           router_models: RouterModel[];
           default_packages?: WifiPackage[];
         }>('/api/public/catalog');
-        setPlans(catalog.plans);
-        setRouterModels(catalog.router_models);
-        setDefaultPackages(catalog.default_packages || []);
+        if (catalog.plans?.length) setPlans(catalog.plans);
+        if (catalog.router_models?.length) setRouterModels(catalog.router_models);
+        if (catalog.default_packages?.length) setDefaultPackages(catalog.default_packages);
       } catch {
-        // catalog fallback handled gracefully
+        // fallback catalog already loaded for static hosting (e.g. GitHub Pages)
       }
 
       const token = getStoredToken();

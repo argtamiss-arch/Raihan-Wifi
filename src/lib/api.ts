@@ -35,14 +35,22 @@ export async function apiFetch<T>(
 
   const res = await fetch(path, { ...options, headers });
   const text = await res.text();
+  const looksLikeHtml = text.trimStart().startsWith('<');
   let data: unknown = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = { message: text };
+  if (!looksLikeHtml && text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
   }
 
   if (!res.ok) {
+    if (looksLikeHtml) {
+      throw new Error(
+        `Backend API is unavailable on static hosting (HTTP ${res.status}). Start the Express server for live router & database endpoints.`
+      );
+    }
     const errObj = data as { error?: string; message?: string };
     throw new Error(errObj.error || errObj.message || `Request failed (${res.status})`);
   }
