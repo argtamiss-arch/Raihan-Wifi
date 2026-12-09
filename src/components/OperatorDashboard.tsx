@@ -27,32 +27,13 @@ import {
   ArrowLeft,
   ShieldCheck,
 } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
 import { apiFetch, formatRelativeTime, formatValidity, setStoredToken } from '../lib/api';
-import {
-  auth,
-  deleteRouterFromFirestore,
-  deleteVoucherFromFirestore,
-  deleteWifiPackageFromFirestore,
-  googleProvider,
-  syncPaymentNumbersToFirestore,
-  syncPaymentToFirestore,
-  syncRouterToFirestore,
-  syncTelegramConfigToFirestore,
-  syncVouchersToFirestore,
-  syncWifiPackageToFirestore,
-  updateRouterStatusInFirestore,
-  updateWifiPackageInFirestore,
-} from '../firebase';
 import type {
   AuthUser,
   LaravelArtifactFile,
   OperatorOverview,
-  Payment,
   RouterDevice,
-  TelegramConfig,
   Voucher,
-  WifiPackage,
 } from '../types';
 import { CaptivePortalModal } from './CaptivePortalModal';
 
@@ -68,7 +49,6 @@ type TabId =
 
 interface OperatorDashboardProps {
   user: AuthUser;
-  firebaseUid?: string | null;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onBackToLanding: () => void;
@@ -78,7 +58,6 @@ interface OperatorDashboardProps {
 
 export function OperatorDashboard({
   user,
-  firebaseUid = null,
   darkMode,
   onToggleDarkMode,
   onBackToLanding,
@@ -91,11 +70,6 @@ export function OperatorDashboard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [fatalError, setFatalError] = useState<Error | null>(null);
-
-  if (fatalError) {
-    throw fatalError;
-  }
 
   // Packages & Send Money numbers
   const [bkashNum, setBkashNum] = useState(user.bkash_number || user.phone || '');
@@ -134,8 +108,8 @@ export function OperatorDashboard({
 
   // Super Admin switch modal
   const [saModalOpen, setSaModalOpen] = useState(false);
-  const [saUsername, setSaUsername] = useState('');
   const [saGmail, setSaGmail] = useState('');
+  const [saPassword, setSaPassword] = useState('');
   const [saError, setSaError] = useState('');
   const [saLoading, setSaLoading] = useState(false);
 
@@ -217,12 +191,6 @@ export function OperatorDashboard({
     });
   }
 
-  function handleAsyncFirestore(task: Promise<void>) {
-    task.catch((fsErr) => {
-      setFatalError(fsErr instanceof Error ? fsErr : new Error(String(fsErr)));
-    });
-  }
-
   async function handleSavePaymentNumbers(e: FormEvent) {
     e.preventDefault();
     try {
@@ -230,9 +198,6 @@ export function OperatorDashboard({
         method: 'PUT',
         body: JSON.stringify({ bkash_number: bkashNum, nagad_number: nagadNum }),
       });
-      if (firebaseUid) {
-        handleAsyncFirestore(syncPaymentNumbersToFirestore(firebaseUid, bkashNum, nagadNum));
-      }
       showToast('bKash & Nagad receiver numbers updated');
       await loadOverview();
     } catch (err) {
@@ -243,7 +208,7 @@ export function OperatorDashboard({
   async function handleAddPackage(e: FormEvent) {
     e.preventDefault();
     try {
-      const res = await apiFetch<{ package: WifiPackage }>('/api/operator/packages', {
+      await apiFetch('/api/operator/packages', {
         method: 'POST',
         body: JSON.stringify({
           name_en: pkgNameEn,
@@ -255,9 +220,6 @@ export function OperatorDashboard({
           max_devices: pkgDevices,
         }),
       });
-      if (firebaseUid && res.package) {
-        handleAsyncFirestore(syncWifiPackageToFirestore(firebaseUid, res.package));
-      }
       setPkgNameEn('');
       setPkgNameBn('');
       showToast('WiFi package added to Captive Portal');
@@ -273,9 +235,6 @@ export function OperatorDashboard({
         method: 'PUT',
         body: JSON.stringify({ is_active: !isActive }),
       });
-      if (firebaseUid) {
-        handleAsyncFirestore(updateWifiPackageInFirestore(firebaseUid, id, { isActive: !isActive }));
-      }
       await loadOverview();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to update package');
@@ -285,9 +244,6 @@ export function OperatorDashboard({
   async function handleDeletePackage(id: string) {
     try {
       await apiFetch(`/api/operator/packages/${id}`, { method: 'DELETE' });
-      if (firebaseUid) {
-        handleAsyncFirestore(deleteWifiPackageFromFirestore(firebaseUid, id));
-      }
       showToast('Package removed');
       await loadOverview();
     } catch (err) {
@@ -312,7 +268,7 @@ export function OperatorDashboard({
   async function handleAddRouter(e: FormEvent) {
     e.preventDefault();
     try {
-      const res = await apiFetch<{ router: RouterDevice }>('/api/operator/routers', {
+      await apiFetch('/api/operator/routers', {
         method: 'POST',
         body: JSON.stringify({
           name: routerName,
@@ -321,9 +277,6 @@ export function OperatorDashboard({
           mac_address: macAddress,
         }),
       });
-      if (firebaseUid && res.router) {
-        handleAsyncFirestore(syncRouterToFirestore(firebaseUid, res.router));
-      }
       setRouterName('');
       setMacAddress('');
       showToast('OpenWrt router registered. Copy the install command below.');
@@ -336,9 +289,6 @@ export function OperatorDashboard({
   async function handleSimulateHeartbeat(id: string) {
     try {
       await apiFetch(`/api/operator/routers/${id}/simulate-heartbeat`, { method: 'POST' });
-      if (firebaseUid) {
-        handleAsyncFirestore(updateRouterStatusInFirestore(firebaseUid, id, 'online'));
-      }
       showToast('Heartbeat received — router is now Online');
       await loadOverview();
     } catch (err) {
@@ -349,9 +299,6 @@ export function OperatorDashboard({
   async function handleDeleteRouter(id: string) {
     try {
       await apiFetch(`/api/operator/routers/${id}`, { method: 'DELETE' });
-      if (firebaseUid) {
-        handleAsyncFirestore(deleteRouterFromFirestore(firebaseUid, id));
-      }
       showToast('Router removed');
       await loadOverview();
     } catch (err) {
@@ -385,9 +332,6 @@ export function OperatorDashboard({
           router_id: vRouterId || null,
         }),
       });
-      if (firebaseUid && res.vouchers?.length) {
-        handleAsyncFirestore(syncVouchersToFirestore(firebaseUid, res.vouchers));
-      }
       showToast(`Generated ${res.vouchers.length} voucher(s)`);
       await loadOverview();
     } catch (err) {
@@ -398,9 +342,6 @@ export function OperatorDashboard({
   async function handleDeleteVoucher(id: string) {
     try {
       await apiFetch(`/api/operator/vouchers/${id}`, { method: 'DELETE' });
-      if (firebaseUid) {
-        handleAsyncFirestore(deleteVoucherFromFirestore(firebaseUid, id));
-      }
       showToast('Voucher deleted');
       await loadOverview();
     } catch (err) {
@@ -419,11 +360,6 @@ export function OperatorDashboard({
         method: 'PUT',
         body: JSON.stringify({ auto_delete_expired_vouchers: nextValue }),
       });
-      if (firebaseUid && res.deleted_ids?.length) {
-        for (const vid of res.deleted_ids) {
-          handleAsyncFirestore(deleteVoucherFromFirestore(firebaseUid, vid));
-        }
-      }
       showToast(
         nextValue
           ? `Auto-Delete Expired enabled${res.deleted_count ? ` (${res.deleted_count} expired purged)` : ''}`
@@ -443,11 +379,6 @@ export function OperatorDashboard({
         '/api/operator/vouchers/purge-expired',
         { method: 'POST' }
       );
-      if (firebaseUid && res.deleted_ids?.length) {
-        for (const vid of res.deleted_ids) {
-          handleAsyncFirestore(deleteVoucherFromFirestore(firebaseUid, vid));
-        }
-      }
       showToast(
         res.deleted_count > 0
           ? `Deleted ${res.deleted_count} expired voucher(s)`
@@ -465,38 +396,24 @@ export function OperatorDashboard({
     e.preventDefault();
     setSaError('');
     const targetGmail = saGmail.trim().toLowerCase();
-    const targetUsername = saUsername.trim();
-    if (!targetUsername || !targetGmail) {
-      setSaError('Enter both Super Admin Username and Gmail address.');
+    if (!targetGmail || !saPassword) {
+      setSaError('Enter your authorized Super Admin Gmail and Password.');
       return;
     }
 
     setSaLoading(true);
     try {
-      let idToken: string | undefined;
-      if (user.email.trim().toLowerCase() !== targetGmail) {
-        const cred = await signInWithPopup(auth, googleProvider);
-        const googleEmail = (cred.user.email || '').trim().toLowerCase();
-        if (googleEmail !== targetGmail) {
-          setSaError(`Google account (${googleEmail}) does not match ${targetGmail}.`);
-          setSaLoading(false);
-          return;
-        }
-        idToken = await cred.user.getIdToken();
-      }
-
       const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/switch-super-admin', {
         method: 'POST',
         body: JSON.stringify({
-          username: targetUsername,
           gmail: targetGmail,
-          idToken,
+          password: saPassword,
         }),
       });
       setStoredToken(res.token);
       setSaModalOpen(false);
-      setSaUsername('');
       setSaGmail('');
+      setSaPassword('');
       onSwitchToSuperAdmin?.(res.user);
     } catch (err) {
       setSaError(err instanceof Error ? err.message : 'Super Admin verification failed');
@@ -518,7 +435,7 @@ export function OperatorDashboard({
   async function handleSubmitPayment(e: FormEvent) {
     e.preventDefault();
     try {
-      const res = await apiFetch<{ payment: Payment }>('/api/operator/payments', {
+      await apiFetch('/api/operator/payments', {
         method: 'POST',
         body: JSON.stringify({
           plan_id: payPlanId,
@@ -527,9 +444,6 @@ export function OperatorDashboard({
           transaction_id: trxId,
         }),
       });
-      if (firebaseUid && res.payment) {
-        handleAsyncFirestore(syncPaymentToFirestore(firebaseUid, res.payment));
-      }
       setTrxId('');
       showToast('Payment submitted for Super Admin TrxID verification');
       await loadOverview();
@@ -542,7 +456,7 @@ export function OperatorDashboard({
     e.preventDefault();
     setTgResult(null);
     try {
-      const res = await apiFetch<{ telegram: TelegramConfig }>('/api/operator/telegram', {
+      await apiFetch('/api/operator/telegram', {
         method: 'PUT',
         body: JSON.stringify({
           bot_token: botToken,
@@ -553,9 +467,6 @@ export function OperatorDashboard({
           is_active: tgActive,
         }),
       });
-      if (firebaseUid && res.telegram) {
-        handleAsyncFirestore(syncTelegramConfigToFirestore(firebaseUid, res.telegram));
-      }
       showToast('Telegram alert settings saved');
       await loadOverview();
     } catch (err) {
@@ -571,18 +482,6 @@ export function OperatorDashboard({
         method: 'POST',
         body: JSON.stringify({ bot_token: botToken, chat_id: chatId }),
       });
-      if (firebaseUid && res.ok) {
-        handleAsyncFirestore(
-          syncTelegramConfigToFirestore(firebaseUid, {
-            bot_token: botToken,
-            chat_id: chatId,
-            notify_router_offline: notifyOffline,
-            notify_voucher_used: notifyVoucher,
-            notify_subscription_expiry: notifyExpiry,
-            is_active: true,
-          })
-        );
-      }
       setTgResult({ ok: res.ok, msg: res.message });
       await loadOverview();
     } catch (err) {
@@ -2369,7 +2268,7 @@ export function OperatorDashboard({
             </div>
             <form onSubmit={handleSwitchSuperAdminSubmit} className="p-5 space-y-4">
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Enter your authorized Super Admin Username and Gmail address. Only allowlisted Super Admin Gmail accounts can open the Super Admin Console.
+                Enter your authorized Super Admin Gmail and Password to open the Super Admin Console.
               </p>
 
               {saError && (
@@ -2380,28 +2279,28 @@ export function OperatorDashboard({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Super Admin Username
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={saUsername}
-                  onChange={(e) => setSaUsername(e.target.value)}
-                  placeholder="Enter Super Admin username"
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Super Admin Gmail Address
+                  Super Admin Gmail
                 </label>
                 <input
                   type="email"
                   required
                   value={saGmail}
                   onChange={(e) => setSaGmail(e.target.value)}
-                  placeholder="example@gmail.com"
+                  placeholder="authorized@gmail.com"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={saPassword}
+                  onChange={(e) => setSaPassword(e.target.value)}
+                  placeholder="Enter Super Admin password"
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                 />
               </div>
@@ -2419,7 +2318,7 @@ export function OperatorDashboard({
                   disabled={saLoading}
                   className="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60"
                 >
-                  {saLoading ? 'Verifying...' : 'Verify & Open Super Admin'}
+                  {saLoading ? 'Verifying...' : 'Open Super Admin'}
                 </button>
               </div>
             </form>

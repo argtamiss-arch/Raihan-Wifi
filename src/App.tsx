@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
-import { auth } from './firebase';
 import { apiFetch, getStoredToken, setStoredToken } from './lib/api';
 import {
   FALLBACK_PACKAGES,
@@ -25,21 +23,11 @@ export default function App() {
   const [routerModels, setRouterModels] = useState<RouterModel[]>(FALLBACK_ROUTER_MODELS);
   const [defaultPackages, setDefaultPackages] = useState<WifiPackage[]>(FALLBACK_PACKAGES);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [firebaseReady, setFirebaseReady] = useState(false);
   const [view, setView] = useState<'landing' | 'console'>('landing');
   const [activePanel, setActivePanel] = useState<'admin' | 'operator'>('operator');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [initializing, setInitializing] = useState(() => Boolean(getStoredToken()));
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      setFirebaseUser(fbUser);
-      setFirebaseReady(true);
-    });
-    return unsubscribe;
-  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -94,13 +82,6 @@ export default function App() {
     } catch {
       // ignore logout error
     }
-    try {
-      if (auth.currentUser) {
-        await signOut(auth);
-      }
-    } catch {
-      // ignore firebase signout error
-    }
     setStoredToken(null);
     setUser(null);
     setActivePanel('operator');
@@ -134,7 +115,6 @@ export default function App() {
     return (
       <OperatorDashboard
         user={user}
-        firebaseUid={firebaseReady && firebaseUser?.emailVerified ? firebaseUser.uid : null}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         onBackToLanding={() => setView('landing')}

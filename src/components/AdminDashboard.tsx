@@ -18,7 +18,6 @@ import {
   Menu,
   X,
   KeyRound,
-  Trash2,
   Wifi,
 } from 'lucide-react';
 import { apiFetch, formatRelativeTime } from '../lib/api';
@@ -58,10 +57,6 @@ export function AdminDashboard({
   const [flashMb, setFlashMb] = useState(8);
   const [arch, setArch] = useState('ramips/mt7621');
   const [fwUrl, setFwUrl] = useState('https://firmware-selector.openwrt.org/');
-
-  // Super Admin allowlist form
-  const [newSaEmail, setNewSaEmail] = useState('');
-  const [newSaUsername, setNewSaUsername] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -164,34 +159,6 @@ export function AdminDashboard({
       await loadAdmin();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Plan update failed');
-    }
-  }
-
-  async function handleAddSuperAdmin(e: FormEvent) {
-    e.preventDefault();
-    try {
-      await apiFetch('/api/admin/super-admins', {
-        method: 'POST',
-        body: JSON.stringify({ email: newSaEmail, username: newSaUsername }),
-      });
-      setNewSaEmail('');
-      setNewSaUsername('');
-      showToast('Authorized Super Admin Gmail added');
-      await loadAdmin();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to add Super Admin');
-    }
-  }
-
-  async function handleRemoveSuperAdmin(email: string) {
-    try {
-      await apiFetch(`/api/admin/super-admins/${encodeURIComponent(email)}`, {
-        method: 'DELETE',
-      });
-      showToast(`Removed ${email} from Super Admin allowlist`);
-      await loadAdmin();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to remove Super Admin');
     }
   }
 
@@ -951,90 +918,46 @@ export function AdminDashboard({
             </div>
           )}
 
-          {/* SUPER ADMIN GMAIL ALLOWLIST */}
+          {/* SUPER ADMIN GMAIL ACCESS (LOCKED) */}
           {tab === 'super_admins' && (
-            <div className="space-y-6">
-              <form
-                onSubmit={handleAddSuperAdmin}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
-              >
-                <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Super Admin Gmail Allowlist &amp; Username Credentials
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Only Gmail accounts listed below can access the Super Admin Console or switch from the Operator Panel using their Username + Gmail.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="email"
-                    required
-                    value={newSaEmail}
-                    onChange={(e) => setNewSaEmail(e.target.value)}
-                    placeholder="Authorized Gmail (e.g. partner@gmail.com)"
-                    className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                  />
-                  <input
-                    type="text"
-                    required
-                    minLength={3}
-                    value={newSaUsername}
-                    onChange={(e) => setNewSaUsername(e.target.value)}
-                    placeholder="Username (e.g. partner_admin)"
-                    className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Super Admin Gmail
-                  </button>
-                </div>
-              </form>
+            <div className="space-y-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Authorized Super Admin Accounts (Locked)
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Super Admin login and panel switching are permanently restricted to these two Gmail accounts using Gmail + Password authentication.
+                </p>
+              </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs font-semibold text-slate-500">
-                        <th className="py-3 px-4">Gmail Address</th>
-                        <th className="py-3 px-4">Username (Panel Switch)</th>
-                        <th className="py-3 px-4">Added By</th>
-                        <th className="py-3 px-4 text-right">Action</th>
+                        <th className="py-3 px-4">Authorized Gmail</th>
+                        <th className="py-3 px-4">Role</th>
+                        <th className="py-3 px-4">Auth Method</th>
+                        <th className="py-3 px-4 text-right">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                      {(data.super_admins || []).map((sa) => {
-                        const isPrimary = sa.email.toLowerCase() === 'argtamiss@gmail.com';
-                        return (
-                          <tr key={sa.email}>
-                            <td className="py-3 px-4 font-semibold text-xs">{sa.email}</td>
-                            <td className="py-3 px-4 font-mono text-xs text-emerald-700 dark:text-emerald-400">
-                              {sa.username}
-                            </td>
-                            <td className="py-3 px-4 text-xs text-slate-500">{sa.added_by}</td>
-                            <td className="py-3 px-4 text-right">
-                              {isPrimary ? (
-                                <span className="text-xs font-semibold text-emerald-600">
-                                  Primary Owner (Protected)
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveSuperAdmin(sa.email)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  Remove
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {(data.super_admins || []).map((sa) => (
+                        <tr key={sa.email}>
+                          <td className="py-3 px-4 font-semibold text-xs">{sa.email}</td>
+                          <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
+                            Super Admin
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-500">
+                            Gmail + Password
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <span className="text-xs font-semibold text-emerald-600">
+                              Locked &amp; Active
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

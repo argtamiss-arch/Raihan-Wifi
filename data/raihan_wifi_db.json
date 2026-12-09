@@ -1,17 +1,30 @@
 {
   "users": [
     {
-      "id": "usr_admin_01",
-      "name": "Super Admin",
-      "email": "admin@raihanwifi.com",
-      "phone": "01700-000001",
-      "password_hash": "bc64e87cd20ca197cca69afdfc2bc70c:f3b1274e1b8187a8cfb369cf3c77fd8f6c4aecc64b34dfceca4f4b450c2eeee3bbccf07885cbb7eaf462a855e810fb7e518a2b2264ea4d1306628a192eb6e760",
+      "id": "usr_admin_02",
+      "name": "Raihan Akash (Super Admin)",
+      "email": "mdraihanakash06@gmail.com",
+      "phone": "01700-000002",
+      "password_hash": "d5c27ba6132fca34a9a6ea6a245087b8:d61198ad92a565f57dba0cde466b2cbf4eb1b157137933309f3254220bd130e506bba756c5f50a317c02cc99124d2a804df13fd99bc03e574a5023cf8f853f78",
       "role": "admin",
       "status": "active",
       "business_name": "Raihan WiFi Zone HQ",
-      "created_at": "2026-10-10T08:42:54.483Z",
-      "bkash_number": "01700-000001",
-      "nagad_number": "01700-000001"
+      "bkash_number": "01711-000999",
+      "nagad_number": "01811-000999",
+      "created_at": "2026-12-09T17:30:47.139Z"
+    },
+    {
+      "id": "usr_admin_01",
+      "name": "Super Admin",
+      "email": "argtamiss@gmail.com",
+      "phone": "01700-000001",
+      "password_hash": "c2402c300a7040baa63b59883866e5c4:077ebfb54a00285aceeefbf66c481dd0b30004b6ff5a47dab04e97c6411aa747d07266895e5b863dc910aaec60e946b877c419f614b2b176d8162ff33b3e0504",
+      "role": "admin",
+      "status": "active",
+      "business_name": "Raihan WiFi Zone HQ",
+      "bkash_number": "01711-000999",
+      "nagad_number": "01811-000999",
+      "created_at": "2026-12-09T17:30:47.083Z"
     },
     {
       "id": "usr_op_raihan",
@@ -247,6 +260,24 @@
       "ends_at": "2026-12-29T08:42:54.483Z",
       "vouchers_used_this_cycle": 8,
       "status": "active"
+    },
+    {
+      "id": "sub_c7a438b9af0d",
+      "user_id": "usr_admin_01",
+      "plan_id": "plan_pro",
+      "starts_at": "2026-12-09T17:30:47.084Z",
+      "ends_at": "2027-12-09T17:30:47.084Z",
+      "vouchers_used_this_cycle": 0,
+      "status": "active"
+    },
+    {
+      "id": "sub_882ab53b3dfb",
+      "user_id": "usr_admin_02",
+      "plan_id": "plan_pro",
+      "starts_at": "2026-12-09T17:30:47.139Z",
+      "ends_at": "2027-12-09T17:30:47.139Z",
+      "vouchers_used_this_cycle": 0,
+      "status": "active"
     }
   ],
   "payments": [
@@ -468,6 +499,30 @@
       "notify_subscription_expiry": true,
       "is_active": false,
       "last_tested_at": null
+    },
+    {
+      "id": "tg_75444fa7992e",
+      "user_id": "usr_admin_01",
+      "bot_token": "",
+      "chat_id": "",
+      "notify_router_offline": true,
+      "notify_voucher_used": true,
+      "notify_subscription_expiry": true,
+      "is_active": false,
+      "last_tested_at": null,
+      "last_update_offset": 0
+    },
+    {
+      "id": "tg_023505f4b73c",
+      "user_id": "usr_admin_02",
+      "bot_token": "",
+      "chat_id": "",
+      "notify_router_offline": true,
+      "notify_voucher_used": true,
+      "notify_subscription_expiry": true,
+      "is_active": false,
+      "last_tested_at": null,
+      "last_update_offset": 0
     }
   ],
   "auth_tokens": [
@@ -482,6 +537,36 @@
       "user_id": "usr_op_raihan",
       "created_at": "2026-12-09T17:19:21.856Z",
       "expires_at": "2026-12-16T17:19:21.856Z"
+    },
+    {
+      "token": "4050455ad00e187cdc16102e55e2805dc1a2841a01a0f533",
+      "user_id": "usr_admin_01",
+      "created_at": "2026-12-09T17:30:55.830Z",
+      "expires_at": "2026-12-16T17:30:55.830Z"
+    },
+    {
+      "token": "f311176e5427c529796c58e6c334de0a31f293495fcf540d",
+      "user_id": "usr_admin_02",
+      "created_at": "2026-12-09T17:30:55.889Z",
+      "expires_at": "2026-12-16T17:30:55.889Z"
+    },
+    {
+      "token": "ab03ce61a35bbd5906b210a21efb41fb3f69fdc188f92b23",
+      "user_id": "usr_op_raihan",
+      "created_at": "2026-12-09T17:30:56.000Z",
+      "expires_at": "2026-12-16T17:30:56.000Z"
+    },
+    {
+      "token": "2face0c66903350dc644fd07bfb4e8a94e7212880b8b5eab",
+      "user_id": "usr_admin_01",
+      "created_at": "2026-12-09T17:30:56.051Z",
+      "expires_at": "2026-12-16T17:30:56.051Z"
+    },
+    {
+      "token": "4fe1a504ad3ea29df5299b741e56f1a2128acfbc6291bfc8",
+      "user_id": "usr_admin_02",
+      "created_at": "2026-12-09T17:30:56.104Z",
+      "expires_at": "2026-12-16T17:30:56.104Z"
     }
   ],
   "wifi_packages": [
@@ -604,15 +689,141 @@
       "upload_mbps": 10,
       "max_devices": 2,
       "is_active": true
+    },
+    {
+      "id": "pkg_f9dd1a1d8dff",
+      "user_id": "usr_admin_01",
+      "name_en": "1 Day Pass",
+      "name_bn": "১ দিন আনলিমিটেড",
+      "validity_minutes": 1440,
+      "price_bdt": 10,
+      "download_mbps": 10,
+      "upload_mbps": 5,
+      "max_devices": 1,
+      "is_active": true
+    },
+    {
+      "id": "pkg_37e6849f363c",
+      "user_id": "usr_admin_01",
+      "name_en": "3 Days Pass",
+      "name_bn": "৩ দিন সুপার স্পিড",
+      "validity_minutes": 4320,
+      "price_bdt": 20,
+      "download_mbps": 10,
+      "upload_mbps": 5,
+      "max_devices": 1,
+      "is_active": true
+    },
+    {
+      "id": "pkg_6fb5d69f19db",
+      "user_id": "usr_admin_01",
+      "name_en": "7 Days Weekly",
+      "name_bn": "৭ দিন সাপ্তাহিক",
+      "validity_minutes": 10080,
+      "price_bdt": 50,
+      "download_mbps": 12,
+      "upload_mbps": 6,
+      "max_devices": 1,
+      "is_active": true
+    },
+    {
+      "id": "pkg_c1e131342fc9",
+      "user_id": "usr_admin_01",
+      "name_en": "15 Days Half-Month",
+      "name_bn": "১৫ দিন পনেরো দিনের",
+      "validity_minutes": 21600,
+      "price_bdt": 80,
+      "download_mbps": 15,
+      "upload_mbps": 8,
+      "max_devices": 2,
+      "is_active": true
+    },
+    {
+      "id": "pkg_9c9771668f8a",
+      "user_id": "usr_admin_01",
+      "name_en": "30 Days Monthly",
+      "name_bn": "৩০ দিন মাসিক প্যাক",
+      "validity_minutes": 43200,
+      "price_bdt": 100,
+      "download_mbps": 20,
+      "upload_mbps": 10,
+      "max_devices": 2,
+      "is_active": true
+    },
+    {
+      "id": "pkg_417881174519",
+      "user_id": "usr_admin_02",
+      "name_en": "1 Day Pass",
+      "name_bn": "১ দিন আনলিমিটেড",
+      "validity_minutes": 1440,
+      "price_bdt": 10,
+      "download_mbps": 10,
+      "upload_mbps": 5,
+      "max_devices": 1,
+      "is_active": true
+    },
+    {
+      "id": "pkg_9b9d7a4b4597",
+      "user_id": "usr_admin_02",
+      "name_en": "3 Days Pass",
+      "name_bn": "৩ দিন সুপার স্পিড",
+      "validity_minutes": 4320,
+      "price_bdt": 20,
+      "download_mbps": 10,
+      "upload_mbps": 5,
+      "max_devices": 1,
+      "is_active": true
+    },
+    {
+      "id": "pkg_7e971891ba14",
+      "user_id": "usr_admin_02",
+      "name_en": "7 Days Weekly",
+      "name_bn": "৭ দিন সাপ্তাহিক",
+      "validity_minutes": 10080,
+      "price_bdt": 50,
+      "download_mbps": 12,
+      "upload_mbps": 6,
+      "max_devices": 1,
+      "is_active": true
+    },
+    {
+      "id": "pkg_fa914db562df",
+      "user_id": "usr_admin_02",
+      "name_en": "15 Days Half-Month",
+      "name_bn": "১৫ দিন পনেরো দিনের",
+      "validity_minutes": 21600,
+      "price_bdt": 80,
+      "download_mbps": 15,
+      "upload_mbps": 8,
+      "max_devices": 2,
+      "is_active": true
+    },
+    {
+      "id": "pkg_097eec276f06",
+      "user_id": "usr_admin_02",
+      "name_en": "30 Days Monthly",
+      "name_bn": "৩০ দিন মাসিক প্যাক",
+      "validity_minutes": 43200,
+      "price_bdt": 100,
+      "download_mbps": 20,
+      "upload_mbps": 10,
+      "max_devices": 2,
+      "is_active": true
     }
   ],
   "wifi_orders": [],
   "super_admins": [
     {
       "email": "argtamiss@gmail.com",
-      "username": "raihan_super",
+      "username": "argtamiss",
       "added_by": "system",
-      "created_at": "2026-12-09T09:40:50.129Z"
+      "created_at": "2026-12-09T17:30:47.139Z"
+    },
+    {
+      "email": "mdraihanakash06@gmail.com",
+      "username": "mdraihanakash06",
+      "added_by": "system",
+      "created_at": "2026-12-09T17:30:47.139Z"
     }
   ]
 }

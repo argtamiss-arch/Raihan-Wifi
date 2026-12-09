@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
@@ -11,6 +10,7 @@ import {
   generateVoucherCode,
   getDb,
   hashPassword,
+  LOCKED_SUPER_ADMIN_EMAILS,
   saveDb,
   verifyPassword,
 } from './server/db.ts';
@@ -86,63 +86,16 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   return next();
 }
 
-function isAllowedSuperAdmin(db: ReturnType<typeof getDb>, email: string): boolean {
+function isAllowedSuperAdmin(email: string): boolean {
   const clean = email.trim().toLowerCase();
   if (!clean) return false;
-  if (clean === 'argtamiss@gmail.com') return true;
-  return (db.super_admins || []).some((entry) => entry.email.trim().toLowerCase() === clean);
-}
-
-async function verifyFirebaseIdToken(
-  idToken: string
-): Promise<{ localId: string; email: string; displayName?: string } | { error: string; status: number }> {
-  let apiKey = '';
-  try {
-    const cfgRaw = fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8');
-    const cfg = JSON.parse(cfgRaw) as { apiKey?: string };
-    apiKey = cfg.apiKey || '';
-  } catch {
-    return { error: 'Firebase configuration missing on server.', status: 500 };
-  }
-  if (!apiKey) {
-    return { error: 'Firebase API key unavailable.', status: 500 };
-  }
-
-  const verifyRes = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    }
-  );
-  if (!verifyRes.ok) {
-    return { error: 'Invalid or expired Google sign-in token.', status: 401 };
-  }
-  const verifyData = (await verifyRes.json()) as {
-    users?: {
-      localId?: string;
-      email?: string;
-      emailVerified?: boolean;
-      displayName?: string;
-    }[];
-  };
-  const fbAccount = verifyData.users?.[0];
-  if (!fbAccount?.localId || !fbAccount.email || !fbAccount.emailVerified) {
-    return { error: 'Verified Google email account required.', status: 401 };
-  }
-  return {
-    localId: fbAccount.localId,
-    email: fbAccount.email.trim().toLowerCase(),
-    displayName: fbAccount.displayName,
-  };
+  return (LOCKED_SUPER_ADMIN_EMAILS as readonly string[]).includes(clean);
 }
 
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  const db = getDb();
-  if (!req.authUser || req.authUser.role !== 'admin' || !isAllowedSuperAdmin(db, req.authUser.email)) {
+  if (!req.authUser || req.authUser.role !== 'admin' || !isAllowedSuperAdmin(req.authUser.email)) {
     return res.status(403).json({
-      error: 'Super Admin access is restricted to verified allowlisted Gmail accounts.',
+      error: 'Super Admin access is restricted to authorized Gmail accounts only.',
     });
   }
   return next();
@@ -277,9 +230,9 @@ async function startServer() {
     if (user.status !== 'active') {
       return res.status(403).json({ error: 'This account has been suspended by the administrator.' });
     }
-    if (user.role === 'admin' && !isAllowedSuperAdmin(db, user.email)) {
+    if (user.role === 'admin' && !isAllowedSuperAdmin(user.email)) {
       return res.status(403).json({
-        error: 'Super Admin access is restricted to verified allowlisted Gmail accounts. Use Google Sign-In or Operator Demo.',
+        error: 'Super Admin access is restricted to authorized Gmail accounts only.',
       });
     }
 
@@ -296,189 +249,35 @@ async function startServer() {
     return res.json({ token, user: sanitizeUser(user) });
   });
 
-  app.post('/api/auth/google', rateLimit(30), async (req, res) => {
-    const { idToken } = req.body as { idToken?: string };
-    if (!idToken || typeof idToken !== 'string') {
-      return res.status(400).json({ error: 'Google ID token is required.' });
-    }
-
-    try {
-      const fbResult = await verifyFirebaseIdToken(idToken);
-      if ('error' in fbResult) {
-        return res.status(fbResult.status).json({ error: fbResult.error });
-      }
-
-      const cleanEmail = fbResult.email;
-      const db = getDb();
-      const allowedAdmin = isAllowedSuperAdmin(db, cleanEmail);
-      let user = db.users.find(
-        (u) => u.id === fbResult.localId || u.email.toLowerCase() === cleanEmail
-      );
-
-      const now = new Date();
-      if (!user) {
-        const displayName = (fbResult.displayName || cleanEmail.split('@')[0] || 'Operator').trim();
-        user = {
-          id: fbResult.localId,
-          name: displayName,
-          email: cleanEmail,
-          phone: '01700-000000',
-          password_hash: hashPassword(crypto.randomBytes(24).toString('hex')),
-          role: allowedAdmin ? 'admin' : 'operator',
-          status: 'active',
-          business_name: allowedAdmin ? 'Raihan WiFi Zone HQ' : `${displayName} WiFi Zone`,
-          bkash_number: '01700-000000',
-          nagad_number: '01700-000000',
-          created_at: now.toISOString(),
-        };
-        db.users.push(user);
-        db.wifi_packages.push(...createDefaultWifiPackagesForUser(user.id));
-
-        const freePlan = db.plans.find((p) => p.is_free) || db.plans[0];
-        if (freePlan) {
-          db.subscriptions.push({
-            id: generateId('sub'),
-            user_id: user.id,
-            plan_id: freePlan.id,
-            starts_at: now.toISOString(),
-            ends_at: new Date(now.getTime() + freePlan.duration_days * 86400 * 1000).toISOString(),
-            vouchers_used_this_cycle: 0,
-            status: 'active',
-          });
-        }
-
-        db.telegram_configs.push({
-          id: generateId('tg'),
-          user_id: user.id,
-          bot_token: '',
-          chat_id: '',
-          notify_router_offline: true,
-          notify_voucher_used: true,
-          notify_subscription_expiry: true,
-          is_active: false,
-          last_tested_at: null,
-          last_update_offset: 0,
-        });
-      } else {
-        // Keep role strictly synchronized with Super Admin allowlist
-        user.role = allowedAdmin ? 'admin' : 'operator';
-      }
-
-      if (user.status !== 'active') {
-        return res.status(403).json({ error: 'This account has been suspended by the administrator.' });
-      }
-
-      const token = crypto.randomBytes(24).toString('hex');
-      db.auth_tokens.push({
-        token,
-        user_id: user.id,
-        created_at: now.toISOString(),
-        expires_at: new Date(now.getTime() + 7 * 86400 * 1000).toISOString(),
-      });
-      saveDb(db);
-
-      return res.json({ token, user: sanitizeUser(user) });
-    } catch (err) {
-      console.error('Google auth verification error:', err);
-      return res.status(500).json({ error: 'Could not verify Google authentication.' });
-    }
-  });
-
-  app.post('/api/auth/switch-super-admin', requireAuth, rateLimit(20), async (req: AuthedRequest, res) => {
-    const { username, gmail, idToken } = req.body as {
-      username?: string;
+  app.post('/api/auth/switch-super-admin', requireAuth, rateLimit(20), (req: AuthedRequest, res) => {
+    const { gmail, password } = req.body as {
       gmail?: string;
-      idToken?: string;
+      password?: string;
     };
     const cleanGmail = (gmail || '').trim().toLowerCase();
-    const cleanUsername = (username || '').trim().toLowerCase();
-    if (!cleanGmail || !cleanUsername) {
-      return res.status(400).json({ error: 'Both Super Admin Username and Gmail are required.' });
+    if (!cleanGmail || !password) {
+      return res.status(400).json({ error: 'Super Admin Gmail and password are required.' });
+    }
+
+    if (!isAllowedSuperAdmin(cleanGmail)) {
+      return res.status(403).json({
+        error: 'Access denied: Only authorized Super Admin Gmail accounts can open this console.',
+      });
     }
 
     const db = getDb();
-    const entry = (db.super_admins || []).find(
-      (sa) => sa.email.trim().toLowerCase() === cleanGmail && sa.username.trim().toLowerCase() === cleanUsername
-    );
-    if (!entry) {
+    const adminUser = db.users.find((u) => u.email.trim().toLowerCase() === cleanGmail);
+    if (!adminUser || !verifyPassword(password, adminUser.password_hash)) {
       return res.status(403).json({
-        error: 'Access denied: Username or Super Admin Gmail is not on the authorized allowlist.',
+        error: 'Invalid Super Admin Gmail or password.',
       });
     }
-
-    // Verify Google identity ownership for the entered Super Admin Gmail
-    let verifiedDisplayName = entry.username;
-    let verifiedUid: string | null = null;
-    const callerEmail = req.authUser!.email.trim().toLowerCase();
-    if (callerEmail !== cleanGmail) {
-      if (!idToken || typeof idToken !== 'string') {
-        return res.status(401).json({
-          error: `Please verify ownership of ${cleanGmail} with Google Sign-In.`,
-          requires_google_verify: true,
-        });
-      }
-      const fbResult = await verifyFirebaseIdToken(idToken);
-      if ('error' in fbResult) {
-        return res.status(fbResult.status).json({ error: fbResult.error });
-      }
-      if (fbResult.email !== cleanGmail) {
-        return res.status(403).json({
-          error: `Signed-in Google account (${fbResult.email}) does not match ${cleanGmail}.`,
-        });
-      }
-      verifiedDisplayName = fbResult.displayName || entry.username;
-      verifiedUid = fbResult.localId;
+    if (adminUser.status !== 'active') {
+      return res.status(403).json({ error: 'This Super Admin account is inactive.' });
     }
 
+    adminUser.role = 'admin';
     const now = new Date();
-    let adminUser = db.users.find((u) => u.email.toLowerCase() === cleanGmail);
-    if (!adminUser) {
-      adminUser = {
-        id: verifiedUid || generateId('usr_sa'),
-        name: verifiedDisplayName,
-        email: cleanGmail,
-        phone: '01700-000000',
-        password_hash: hashPassword(crypto.randomBytes(24).toString('hex')),
-        role: 'admin',
-        status: 'active',
-        business_name: 'Raihan WiFi Zone HQ',
-        bkash_number: '01711-000999',
-        nagad_number: '01811-000999',
-        created_at: now.toISOString(),
-      };
-      db.users.push(adminUser);
-      db.wifi_packages.push(...createDefaultWifiPackagesForUser(adminUser.id));
-
-      const topPlan = db.plans[db.plans.length - 1] || db.plans[0];
-      if (topPlan) {
-        db.subscriptions.push({
-          id: generateId('sub'),
-          user_id: adminUser.id,
-          plan_id: topPlan.id,
-          starts_at: now.toISOString(),
-          ends_at: new Date(now.getTime() + 365 * 86400 * 1000).toISOString(),
-          vouchers_used_this_cycle: 0,
-          status: 'active',
-        });
-      }
-
-      db.telegram_configs.push({
-        id: generateId('tg'),
-        user_id: adminUser.id,
-        bot_token: '',
-        chat_id: '',
-        notify_router_offline: true,
-        notify_voucher_used: true,
-        notify_subscription_expiry: true,
-        is_active: false,
-        last_tested_at: null,
-        last_update_offset: 0,
-      });
-    } else {
-      adminUser.role = 'admin';
-      adminUser.status = 'active';
-    }
-
     const token = crypto.randomBytes(24).toString('hex');
     db.auth_tokens.push({
       token,
@@ -1405,46 +1204,16 @@ async function startServer() {
     return res.json({ super_admins: db.super_admins || [] });
   });
 
-  app.post('/api/admin/super-admins', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
-    const { email, username } = req.body as { email?: string; username?: string };
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanUsername = (username || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@') || !cleanUsername || cleanUsername.length < 3) {
-      return res.status(400).json({ error: 'Valid Gmail address and username (min 3 chars) are required.' });
-    }
-    const db = getDb();
-    db.super_admins = db.super_admins || [];
-    if (db.super_admins.some((sa) => sa.email.toLowerCase() === cleanEmail)) {
-      return res.status(409).json({ error: 'This Gmail is already on the Super Admin allowlist.' });
-    }
-    const entry = {
-      email: cleanEmail,
-      username: cleanUsername,
-      added_by: req.authUser!.email,
-      created_at: new Date().toISOString(),
-    };
-    db.super_admins.push(entry);
-    const existingUser = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
-    if (existingUser) {
-      existingUser.role = 'admin';
-    }
-    saveDb(db);
-    return res.status(201).json({ entry });
+  app.post('/api/admin/super-admins', requireAuth, requireAdmin, (_req, res) => {
+    return res.status(403).json({
+      error: 'Super Admin access is permanently locked to argtamiss@gmail.com and mdraihanakash06@gmail.com.',
+    });
   });
 
-  app.delete('/api/admin/super-admins/:email', requireAuth, requireAdmin, (req, res) => {
-    const targetEmail = decodeURIComponent(req.params.email || '').trim().toLowerCase();
-    if (targetEmail === 'argtamiss@gmail.com') {
-      return res.status(403).json({ error: 'Primary Super Admin (argtamiss@gmail.com) cannot be removed.' });
-    }
-    const db = getDb();
-    db.super_admins = (db.super_admins || []).filter((sa) => sa.email.toLowerCase() !== targetEmail);
-    const existingUser = db.users.find((u) => u.email.toLowerCase() === targetEmail);
-    if (existingUser) {
-      existingUser.role = 'operator';
-    }
-    saveDb(db);
-    return res.json({ ok: true });
+  app.delete('/api/admin/super-admins/:email', requireAuth, requireAdmin, (_req, res) => {
+    return res.status(403).json({
+      error: 'Super Admin accounts are permanently locked and cannot be modified.',
+    });
   });
 
   app.post('/api/admin/payments/:id/review', requireAuth, requireAdmin, (req, res) => {

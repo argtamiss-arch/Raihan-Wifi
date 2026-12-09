@@ -6,6 +6,13 @@ import type { DatabaseSchema, User, WifiPackage } from './types.ts';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'raihan_wifi_db.json');
 
+export const LOCKED_SUPER_ADMIN_EMAILS = [
+  'argtamiss@gmail.com',
+  'mdraihanakash06@gmail.com',
+] as const;
+
+const LOCKED_SUPER_ADMIN_DEFAULT_PASS = 'Raihan@2020@';
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -109,6 +116,7 @@ function buildSeedDatabase(): DatabaseSchema {
   const iso = (offsetMs = 0) => new Date(now + offsetMs).toISOString();
 
   const adminId = 'usr_admin_01';
+  const admin2Id = 'usr_admin_02';
   const operatorId = 'usr_op_raihan';
   const operator2Id = 'usr_op_karim';
 
@@ -116,9 +124,22 @@ function buildSeedDatabase(): DatabaseSchema {
     {
       id: adminId,
       name: 'Super Admin',
-      email: 'admin@raihanwifi.com',
+      email: 'argtamiss@gmail.com',
       phone: '01700-000001',
-      password_hash: hashPassword('Admin@1234'),
+      password_hash: hashPassword(LOCKED_SUPER_ADMIN_DEFAULT_PASS),
+      role: 'admin',
+      status: 'active',
+      business_name: 'Raihan WiFi Zone HQ',
+      bkash_number: '01711-000999',
+      nagad_number: '01811-000999',
+      created_at: iso(-60 * 86400 * 1000),
+    },
+    {
+      id: admin2Id,
+      name: 'Raihan Akash (Super Admin)',
+      email: 'mdraihanakash06@gmail.com',
+      phone: '01700-000002',
+      password_hash: hashPassword(LOCKED_SUPER_ADMIN_DEFAULT_PASS),
       role: 'admin',
       status: 'active',
       business_name: 'Raihan WiFi Zone HQ',
@@ -345,6 +366,24 @@ function buildSeedDatabase(): DatabaseSchema {
   ];
 
   const subscriptions = [
+    {
+      id: 'sub_admin_01',
+      user_id: adminId,
+      plan_id: 'plan_pro',
+      starts_at: iso(-60 * 86400 * 1000),
+      ends_at: iso(365 * 86400 * 1000),
+      vouchers_used_this_cycle: 0,
+      status: 'active' as const,
+    },
+    {
+      id: 'sub_admin_02',
+      user_id: admin2Id,
+      plan_id: 'plan_pro',
+      starts_at: iso(-60 * 86400 * 1000),
+      ends_at: iso(365 * 86400 * 1000),
+      vouchers_used_this_cycle: 0,
+      status: 'active' as const,
+    },
     {
       id: 'sub_raihan_01',
       user_id: operatorId,
@@ -648,15 +687,51 @@ function buildSeedDatabase(): DatabaseSchema {
     payments,
     routers,
     vouchers,
-    wifi_packages,
+    wifi_packages: [
+      ...createDefaultWifiPackagesForUser(adminId),
+      ...createDefaultWifiPackagesForUser(admin2Id),
+      ...wifi_packages,
+    ],
     wifi_orders,
     hotspot_sessions,
-    telegram_configs,
+    telegram_configs: [
+      {
+        id: 'tg_admin_01',
+        user_id: adminId,
+        bot_token: '',
+        chat_id: '',
+        notify_router_offline: true,
+        notify_voucher_used: true,
+        notify_subscription_expiry: true,
+        is_active: false,
+        last_tested_at: null,
+        last_update_offset: 0,
+      },
+      {
+        id: 'tg_admin_02',
+        user_id: admin2Id,
+        bot_token: '',
+        chat_id: '',
+        notify_router_offline: true,
+        notify_voucher_used: true,
+        notify_subscription_expiry: true,
+        is_active: false,
+        last_tested_at: null,
+        last_update_offset: 0,
+      },
+      ...telegram_configs,
+    ],
     auth_tokens: [],
     super_admins: [
       {
         email: 'argtamiss@gmail.com',
-        username: 'raihan_super',
+        username: 'argtamiss',
+        added_by: 'system',
+        created_at: iso(-60 * 86400 * 1000),
+      },
+      {
+        email: 'mdraihanakash06@gmail.com',
+        username: 'mdraihanakash06',
         added_by: 'system',
         created_at: iso(-60 * 86400 * 1000),
       },
@@ -679,11 +754,15 @@ export function getDb(): DatabaseSchema {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<DatabaseSchema>;
-    // Backward-compatible migration if existing db.json lacks new collections
+    // Backward-compatible migration & strict 2-admin lock
     let dirty = false;
+    parsed.users = parsed.users || [];
+    parsed.subscriptions = parsed.subscriptions || [];
+    parsed.telegram_configs = parsed.telegram_configs || [];
+    parsed.auth_tokens = parsed.auth_tokens || [];
     if (!parsed.wifi_packages) {
       parsed.wifi_packages = [];
-      for (const u of parsed.users || []) {
+      for (const u of parsed.users) {
         if (u.role === 'operator') {
           parsed.wifi_packages.push(...createDefaultWifiPackagesForUser(u.id));
         }
@@ -694,18 +773,23 @@ export function getDb(): DatabaseSchema {
       parsed.wifi_orders = [];
       dirty = true;
     }
-    if (!parsed.super_admins || parsed.super_admins.length === 0) {
-      parsed.super_admins = [
-        {
-          email: 'argtamiss@gmail.com',
-          username: 'raihan_super',
-          added_by: 'system',
-          created_at: new Date().toISOString(),
-        },
-      ];
+
+    // Remove legacy admin@raihanwifi.com and revoke any tokens belonging to it
+    const legacyAdmins = parsed.users.filter((u) => u.email.toLowerCase() === 'admin@raihanwifi.com');
+    if (legacyAdmins.length > 0) {
+      const legacyIds = new Set(legacyAdmins.map((u) => u.id));
+      parsed.users = parsed.users.filter((u) => !legacyIds.has(u.id));
+      parsed.auth_tokens = parsed.auth_tokens.filter((t) => !legacyIds.has(t.user_id));
       dirty = true;
     }
-    for (const u of parsed.users || []) {
+
+    const allowedSet = new Set<string>(LOCKED_SUPER_ADMIN_EMAILS);
+    for (const u of parsed.users) {
+      const cleanEmail = u.email.trim().toLowerCase();
+      if (u.role === 'admin' && !allowedSet.has(cleanEmail)) {
+        u.role = 'operator';
+        dirty = true;
+      }
       if (!u.bkash_number) {
         u.bkash_number = u.phone || '01711-000999';
         dirty = true;
@@ -715,6 +799,90 @@ export function getDb(): DatabaseSchema {
         dirty = true;
       }
     }
+
+    // Ensure both locked Super Admin accounts exist with the configured password
+    for (const saEmail of LOCKED_SUPER_ADMIN_EMAILS) {
+      let saUser = parsed.users.find((u) => u.email.trim().toLowerCase() === saEmail);
+      if (!saUser) {
+        saUser = {
+          id: saEmail === 'argtamiss@gmail.com' ? 'usr_admin_01' : 'usr_admin_02',
+          name: saEmail === 'argtamiss@gmail.com' ? 'Super Admin' : 'Raihan Akash (Super Admin)',
+          email: saEmail,
+          phone: saEmail === 'argtamiss@gmail.com' ? '01700-000001' : '01700-000002',
+          password_hash: hashPassword(LOCKED_SUPER_ADMIN_DEFAULT_PASS),
+          role: 'admin',
+          status: 'active',
+          business_name: 'Raihan WiFi Zone HQ',
+          bkash_number: '01711-000999',
+          nagad_number: '01811-000999',
+          created_at: new Date().toISOString(),
+        };
+        parsed.users.unshift(saUser);
+        dirty = true;
+      } else {
+        if (saUser.role !== 'admin') {
+          saUser.role = 'admin';
+          dirty = true;
+        }
+        if (saUser.status !== 'active') {
+          saUser.status = 'active';
+          dirty = true;
+        }
+        if (!verifyPassword(LOCKED_SUPER_ADMIN_DEFAULT_PASS, saUser.password_hash)) {
+          saUser.password_hash = hashPassword(LOCKED_SUPER_ADMIN_DEFAULT_PASS);
+          dirty = true;
+        }
+      }
+
+      if (!parsed.wifi_packages.some((p) => p.user_id === saUser.id)) {
+        parsed.wifi_packages.push(...createDefaultWifiPackagesForUser(saUser.id));
+        dirty = true;
+      }
+      if (!parsed.subscriptions.some((s) => s.user_id === saUser.id && s.status === 'active')) {
+        const nowMs = Date.now();
+        parsed.subscriptions.push({
+          id: generateId('sub'),
+          user_id: saUser.id,
+          plan_id: 'plan_pro',
+          starts_at: new Date(nowMs).toISOString(),
+          ends_at: new Date(nowMs + 365 * 86400 * 1000).toISOString(),
+          vouchers_used_this_cycle: 0,
+          status: 'active',
+        });
+        dirty = true;
+      }
+      if (!parsed.telegram_configs.some((t) => t.user_id === saUser.id)) {
+        parsed.telegram_configs.push({
+          id: generateId('tg'),
+          user_id: saUser.id,
+          bot_token: '',
+          chat_id: '',
+          notify_router_offline: true,
+          notify_voucher_used: true,
+          notify_subscription_expiry: true,
+          is_active: false,
+          last_tested_at: null,
+          last_update_offset: 0,
+        });
+        dirty = true;
+      }
+    }
+
+    const expectedSuperAdmins = LOCKED_SUPER_ADMIN_EMAILS.map((email) => ({
+      email,
+      username: email.split('@')[0],
+      added_by: 'system',
+      created_at: new Date().toISOString(),
+    }));
+    const existingEmails = (parsed.super_admins || []).map((sa) => sa.email.toLowerCase());
+    const needsSync =
+      existingEmails.length !== LOCKED_SUPER_ADMIN_EMAILS.length ||
+      LOCKED_SUPER_ADMIN_EMAILS.some((e, i) => existingEmails[i] !== e);
+    if (needsSync) {
+      parsed.super_admins = expectedSuperAdmins;
+      dirty = true;
+    }
+
     cachedDb = parsed as DatabaseSchema;
     if (dirty) saveDb(cachedDb);
     return cachedDb;
