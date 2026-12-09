@@ -76,41 +76,46 @@ export function renderLightweightCaptivePortalHtml(options: {
 <title>${title}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#0f172a;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:12px}
-.card{width:100%;max-width:410px;background:#fff;border:1px solid #dbe2ea;border-radius:16px;padding:20px;box-shadow:0 10px 28px rgba(15,23,42,.07)}
-.hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.lg{width:40px;height:40px;border-radius:11px;background:#0f172a;color:#10b981;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex-shrink:0}
-h1{font-size:17px;line-height:1.2;font-weight:700}
-.sub{font-size:12px;color:#64748b;margin-top:2px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#f1f5f9;padding:4px;border-radius:10px;margin-bottom:14px}
-.tab{border:0;background:transparent;padding:9px 8px;border-radius:8px;font-size:12px;font-weight:700;color:#475569;cursor:pointer}
-.tab.on{background:#fff;color:#059669;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.pkgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#0f172a;min-height:100vh;padding:12px}
+.card{width:100%;max-width:420px;margin:0 auto;background:#fff;border:1px solid #dbe2ea;border-radius:16px;padding:18px;box-shadow:0 10px 28px rgba(15,23,42,.07)}
+.hd{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:14px}
+.lg{width:38px;height:38px;border-radius:10px;background:#0f172a;color:#10b981;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0}
+h1{font-size:16px;line-height:1.2;font-weight:700}
+.sub{font-size:11px;color:#64748b;margin-top:2px}
+.sec{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:13px;margin-bottom:14px}
+.st{font-size:13px;font-weight:700;color:#0f172a;margin-bottom:4px}
+.sd{font-size:11px;color:#64748b;margin-bottom:8px}
+.vrow{display:flex;gap:8px}
+.vrow input{flex:1}
+.vrow .btn{width:auto;margin-top:0;padding:0 16px}
+.div{display:flex;align-items:center;gap:8px;margin:14px 0;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase}
+.div:before,.div:after{content:"";flex:1;height:1px;background:#e2e8f0}
+.pkgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .pkg{border:1.5px solid #cbd5e1;border-radius:11px;padding:10px;text-align:left;background:#fff;cursor:pointer;transition:border-color .15s}
 .pkg.on{border-color:#059669;background:#ecfdf5}
 .pk-n{font-size:12px;font-weight:700;color:#0f172a;line-height:1.25}
 .pk-p{font-size:17px;font-weight:800;color:#059669;margin-top:4px}
 .pk-s{font-size:11px;color:#64748b;margin-top:2px}
-.paybox{background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:11px 12px;margin-bottom:12px;font-size:12px;line-height:1.45}
+.paybox{background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:11px 12px;margin-bottom:10px;font-size:12px;line-height:1.45}
 .mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .mbtn{border:1.5px solid #cbd5e1;background:#fff;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer}
 .mbtn.bk{border-color:#e2136e;background:#fdf2f8;color:#be185d}
 .mbtn.ng{border-color:#f97316;background:#fff7ed;color:#c2410c}
 .num{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #dbe2ea;border-radius:8px;padding:7px 10px;margin-top:6px;font-family:monospace;font-size:13px;font-weight:700}
 .cp{border:0;background:#0f172a;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer}
-label{display:block;font-size:11px;font-weight:700;color:#334155;margin:9px 0 4px}
-input{width:100%;height:42px;padding:0 12px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:14px;font-weight:600;color:#0f172a;background:#fff;outline:none}
+label{display:block;font-size:11px;font-weight:700;color:#334155;margin:8px 0 4px}
+input{width:100%;height:40px;padding:0 11px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:13px;font-weight:600;color:#0f172a;background:#fff;outline:none}
 input:focus{border-color:#059669}
 .up{text-transform:uppercase;letter-spacing:1px}
-.btn{width:100%;height:44px;margin-top:12px;border:0;border-radius:10px;background:#059669;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.btn{width:100%;height:42px;margin-top:11px;border:0;border-radius:10px;background:#059669;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
 .btn:disabled{opacity:.6;cursor:not-allowed}
-.msg{margin-top:10px;padding:10px;border-radius:9px;font-size:12px;line-height:1.4;display:none}
+.msg{margin-top:9px;padding:9px;border-radius:9px;font-size:12px;line-height:1.4;display:none}
 .msg.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
 .msg.ok{display:block;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
 .msg.wait{display:block;background:#fffbeb;border:1px solid #fde68a;color:#92400e}
 .timer{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:#059669;margin:8px 0 4px}
 .meta{margin-top:14px;padding-top:10px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;font-size:11px;color:#64748b}
-.ft{text-align:center;margin-top:10px;font-size:11px;color:#94a3b8}
+.ft{text-align:center;margin-top:8px;font-size:11px;color:#94a3b8}
 </style>
 </head>
 <body>
@@ -123,46 +128,46 @@ input:focus{border-color:#059669}
     </div>
   </div>
 
-  <div id="mainTabs" class="tabs">
-    <button type="button" id="tBuy" class="tab on" onclick="swTab('buy')">প্যাকেজ কিনুন / Buy</button>
-    <button type="button" id="tVch" class="tab" onclick="swTab('vch')">ভাউচার কোড / Voucher</button>
+  <div id="pMain">
+    <!-- 1. VOUCHER CODE FIRST -->
+    <section class="sec">
+      <div class="st">১. ভাউচার কোড / Voucher Login</div>
+      <div class="sd">আপনার কাছে কোড থাকলে এখানে বসিয়ে কানেক্ট করুন</div>
+      <form id="fVch" class="vrow">
+        <input id="vCode" class="up" type="text" placeholder="Code (e.g. WIFI30D1)" autocomplete="off" required maxlength="24">
+        <button id="bVch" class="btn" type="submit">Connect</button>
+      </form>
+      <div id="mVch" class="msg"></div>
+    </section>
+
+    <div class="div">অথবা প্যাকেজ কিনুন · Buy WiFi Package</div>
+
+    <!-- 2. PACKAGES + BKASH / NAGAD RIGHT BELOW -->
+    <section id="pBuy">
+      <div id="pkgGrid" class="pkgs"></div>
+      <div class="paybox">
+        <div><strong>Send Money / সেন্ড মানি:</strong> <span id="selSummary" style="color:#059669;font-weight:700"></span></div>
+        <div class="mbtns">
+          <button type="button" id="mBkash" class="mbtn bk" onclick="setMethod('bkash')">bKash (বিকাশ)</button>
+          <button type="button" id="mNagad" class="mbtn" onclick="setMethod('nagad')">Nagad (নগদ)</button>
+        </div>
+        <div class="num">
+          <span id="sendNum">${bkash}</span>
+          <button type="button" class="cp" onclick="cpNum()">Copy</button>
+        </div>
+      </div>
+      <form id="fBuy">
+        <label for="sNum">Your Mobile / আপনার নাম্বার</label>
+        <input id="sNum" type="tel" placeholder="017XXXXXXXX" required maxlength="18">
+        <label for="trx">Transaction ID (TrxID / ট্রানজেকশন আইডি)</label>
+        <input id="trx" class="up" type="text" placeholder="e.g. BKH8M99LP" required maxlength="32">
+        <button id="bBuy" class="btn" type="submit">Submit &amp; Request Telegram Approval</button>
+      </form>
+      <div id="mBuy" class="msg"></div>
+    </section>
   </div>
 
-  <!-- BUY PACKAGE PANEL -->
-  <section id="pBuy">
-    <div id="pkgGrid" class="pkgs"></div>
-    <div class="paybox">
-      <div><strong>Send Money / সেন্ড মানি করুন:</strong> <span id="selSummary" style="color:#059669;font-weight:700"></span></div>
-      <div class="mbtns">
-        <button type="button" id="mBkash" class="mbtn bk" onclick="setMethod('bkash')">bKash (বিকাশ)</button>
-        <button type="button" id="mNagad" class="mbtn" onclick="setMethod('nagad')">Nagad (নগদ)</button>
-      </div>
-      <div class="num">
-        <span id="sendNum">${bkash}</span>
-        <button type="button" class="cp" onclick="cpNum()">Copy</button>
-      </div>
-    </div>
-    <form id="fBuy">
-      <label for="sNum">Your Mobile / আপনার নাম্বার</label>
-      <input id="sNum" type="tel" placeholder="017XXXXXXXX" required maxlength="18">
-      <label for="trx">Transaction ID (TrxID / ট্রানজেকশন আইডি)</label>
-      <input id="trx" class="up" type="text" placeholder="e.g. BKH8M99LP" required maxlength="32">
-      <button id="bBuy" class="btn" type="submit">Submit &amp; Request Approval / পাঠান</button>
-    </form>
-    <div id="mBuy" class="msg"></div>
-  </section>
-
-  <!-- VOUCHER CODE PANEL -->
-  <section id="pVch" style="display:none">
-    <form id="fVch">
-      <label for="vCode">Voucher Code / ভাউচার কোড</label>
-      <input id="vCode" class="up" type="text" placeholder="e.g. WIFI30D1" autocomplete="off" required maxlength="24">
-      <button id="bVch" class="btn" type="submit">Connect Internet / কানেক্ট করুন</button>
-    </form>
-    <div id="mVch" class="msg"></div>
-  </section>
-
-  <!-- WAITING FOR TELEGRAM APPROVAL PANEL -->
+  <!-- WAITING FOR TELEGRAM APPROVAL -->
   <section id="pWait" style="display:none">
     <div class="msg wait" style="display:block">
       <strong>অপেক্ষা করুন / Waiting for Operator Approval</strong><br>
@@ -172,7 +177,7 @@ input:focus{border-color:#059669}
     <button type="button" class="btn" style="background:#0f172a" onclick="resetBuy()">Cancel / Back</button>
   </section>
 
-  <!-- ACTIVE CONNECTED PANEL -->
+  <!-- ACTIVE CONNECTED -->
   <section id="pOk" style="display:none">
     <div class="msg ok" style="display:block">Connected! ইন্টারনেট চালু হয়েছে।</div>
     <div class="timer" id="rem">--:--:--</div>
@@ -220,24 +225,15 @@ input:focus{border-color:#059669}
   window.cpNum=function(){
     if(navigator.clipboard)navigator.clipboard.writeText(snum.textContent);
   };
-  window.swTab=function(t){
-    document.getElementById('pBuy').style.display=t==='buy'?'block':'none';
-    document.getElementById('pVch').style.display=t==='vch'?'block':'none';
-    document.getElementById('tBuy').className='tab'+(t==='buy'?' on':'');
-    document.getElementById('tVch').className='tab'+(t==='vch'?' on':'');
-  };
   window.resetBuy=function(){
     if(pollTimer)clearInterval(pollTimer);
     document.getElementById('pWait').style.display='none';
-    document.getElementById('mainTabs').style.display='grid';
-    document.getElementById('pBuy').style.display='block';
+    document.getElementById('pMain').style.display='block';
   };
   function fmt(sec){var h=Math.floor(sec/3600),mn=Math.floor((sec%3600)/60),s=sec%60;return [h,mn,s].map(function(v){return v<10?'0'+v:v}).join(':');}
   function showActive(secs,dl,ul,code){
     if(pollTimer)clearInterval(pollTimer);
-    document.getElementById('mainTabs').style.display='none';
-    document.getElementById('pBuy').style.display='none';
-    document.getElementById('pVch').style.display='none';
+    document.getElementById('pMain').style.display='none';
     document.getElementById('pWait').style.display='none';
     document.getElementById('pOk').style.display='block';
     document.getElementById('spInfo').textContent='Speed: '+(dl/1024).toFixed(1)+' Mbps Down / '+(ul/1024).toFixed(1)+' Mbps Up';
@@ -268,8 +264,7 @@ input:focus{border-color:#059669}
       if(!d.ok){
         msg.textContent=d.error||'Submission failed';msg.className='msg err';msg.style.display='block';return;
       }
-      document.getElementById('mainTabs').style.display='none';
-      document.getElementById('pBuy').style.display='none';
+      document.getElementById('pMain').style.display='none';
       document.getElementById('pWait').style.display='block';
       document.getElementById('waitMeta').textContent='TrxID: '+d.order.transaction_id+' · ৳'+d.order.amount_bdt;
       pollTimer=setInterval(function(){
@@ -279,8 +274,7 @@ input:focus{border-color:#059669}
           }else if(st.status==='rejected'){
             clearInterval(pollTimer);
             document.getElementById('pWait').style.display='none';
-            document.getElementById('mainTabs').style.display='grid';
-            document.getElementById('pBuy').style.display='block';
+            document.getElementById('pMain').style.display='block';
             msg.textContent='Payment Rejected / পেমেন্ট বাতিল করা হয়েছে। সঠিক TrxID দিন।';
             msg.className='msg err';msg.style.display='block';
           }
@@ -289,7 +283,7 @@ input:focus{border-color:#059669}
     }).catch(function(){
       msg.textContent='Network error';msg.className='msg err';msg.style.display='block';
     }).finally(function(){
-      btn.disabled=false;btn.textContent='Submit & Request Approval / পাঠান';
+      btn.disabled=false;btn.textContent='Submit & Request Telegram Approval';
     });
   });
 
@@ -317,7 +311,7 @@ input:focus{border-color:#059669}
     }).catch(function(){
       msg.textContent='Connection error';msg.className='msg err';msg.style.display='block';
     }).finally(function(){
-      btn.disabled=false;btn.textContent='Connect Internet / কানেক্ট করুন';
+      btn.disabled=false;btn.textContent='Connect';
     });
   });
 
@@ -583,6 +577,7 @@ chmod +x "$CFG_DIR/heartbeat.sh"
 
 if command -v uci >/dev/null 2>&1 && uci -q get uhttpd.main >/dev/null 2>&1; then
   uci -q set uhttpd.main.cgi_prefix='/cgi-bin' || true
+  uci -q set uhttpd.main.error_page='/cgi-bin/raihan-portal' || true
   uci -q commit uhttpd || true
   /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
 fi
@@ -598,7 +593,9 @@ mv /tmp/.rwz_cron /etc/crontabs/root
 
 printf "\\n========================================================\\n"
 log_ok "Raihan WiFi Zone installed (${safeName}) with ZERO errors!"
-printf " Captive Portal URL : http://%s/cgi-bin/raihan-portal\\n" "$LAN_IP"
+printf " Router MAC Address : %s\\n" "$ROUTER_MAC"
+printf " Local Portal URL   : http://%s/cgi-bin/raihan-portal\\n" "$LAN_IP"
+printf " Cloud Portal URL   : %s/portal/%s\\n" "$API_BASE" "$DEVICE_TOKEN"
 printf " Agent Footprint    : < 18 KB total (RAM < 1 MB)\\n"
 printf "========================================================\\n"
 `;

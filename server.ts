@@ -86,9 +86,64 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   return next();
 }
 
+function isAllowedSuperAdmin(db: ReturnType<typeof getDb>, email: string): boolean {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return false;
+  if (clean === 'argtamiss@gmail.com') return true;
+  return (db.super_admins || []).some((entry) => entry.email.trim().toLowerCase() === clean);
+}
+
+async function verifyFirebaseIdToken(
+  idToken: string
+): Promise<{ localId: string; email: string; displayName?: string } | { error: string; status: number }> {
+  let apiKey = '';
+  try {
+    const cfgRaw = fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8');
+    const cfg = JSON.parse(cfgRaw) as { apiKey?: string };
+    apiKey = cfg.apiKey || '';
+  } catch {
+    return { error: 'Firebase configuration missing on server.', status: 500 };
+  }
+  if (!apiKey) {
+    return { error: 'Firebase API key unavailable.', status: 500 };
+  }
+
+  const verifyRes = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    }
+  );
+  if (!verifyRes.ok) {
+    return { error: 'Invalid or expired Google sign-in token.', status: 401 };
+  }
+  const verifyData = (await verifyRes.json()) as {
+    users?: {
+      localId?: string;
+      email?: string;
+      emailVerified?: boolean;
+      displayName?: string;
+    }[];
+  };
+  const fbAccount = verifyData.users?.[0];
+  if (!fbAccount?.localId || !fbAccount.email || !fbAccount.emailVerified) {
+    return { error: 'Verified Google email account required.', status: 401 };
+  }
+  return {
+    localId: fbAccount.localId,
+    email: fbAccount.email.trim().toLowerCase(),
+    displayName: fbAccount.displayName,
+  };
+}
+
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  if (!req.authUser || req.authUser.role !== 'admin') {
-    return res.status(403).json({ error: 'Super Admin permissions required.' });
+  const db = getDb();
+  if (!req.authUser || req.authUser.role !== 'admin' || !isAllowedSuperAdmin(db, req.authUser.email)) {
+    return res.status(403).json({
+      error: 'Super Admin access is restricted to verified allowlisted Gmail accounts.',
+    });
   }
   return next();
 }
@@ -222,6 +277,11 @@ async function startServer() {
     if (user.status !== 'active') {
       return res.status(403).json({ error: 'This account has been suspended by the administrator.' });
     }
+    if (user.role === 'admin' && !isAllowedSuperAdmin(db, user.email)) {
+      return res.status(403).json({
+        error: 'Super Admin access is restricted to verified allowlisted Gmail accounts. Use Google Sign-In or Operator Demo.',
+      });
+    }
 
     const token = crypto.randomBytes(24).toString('hex');
     const now = new Date();
@@ -242,66 +302,31 @@ async function startServer() {
       return res.status(400).json({ error: 'Google ID token is required.' });
     }
 
-    let apiKey = '';
     try {
-      const cfgRaw = fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8');
-      const cfg = JSON.parse(cfgRaw) as { apiKey?: string };
-      apiKey = cfg.apiKey || '';
-    } catch {
-      return res.status(500).json({ error: 'Firebase configuration missing on server.' });
-    }
-
-    if (!apiKey) {
-      return res.status(500).json({ error: 'Firebase API key unavailable.' });
-    }
-
-    try {
-      const verifyRes = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
-        }
-      );
-
-      if (!verifyRes.ok) {
-        return res.status(401).json({ error: 'Invalid or expired Google sign-in token.' });
+      const fbResult = await verifyFirebaseIdToken(idToken);
+      if ('error' in fbResult) {
+        return res.status(fbResult.status).json({ error: fbResult.error });
       }
 
-      const verifyData = (await verifyRes.json()) as {
-        users?: {
-          localId?: string;
-          email?: string;
-          emailVerified?: boolean;
-          displayName?: string;
-        }[];
-      };
-
-      const fbAccount = verifyData.users?.[0];
-      if (!fbAccount?.localId || !fbAccount.email || !fbAccount.emailVerified) {
-        return res.status(401).json({ error: 'Verified Google email account required.' });
-      }
-
-      const cleanEmail = fbAccount.email.trim().toLowerCase();
+      const cleanEmail = fbResult.email;
       const db = getDb();
+      const allowedAdmin = isAllowedSuperAdmin(db, cleanEmail);
       let user = db.users.find(
-        (u) => u.id === fbAccount.localId || u.email.toLowerCase() === cleanEmail
+        (u) => u.id === fbResult.localId || u.email.toLowerCase() === cleanEmail
       );
 
       const now = new Date();
       if (!user) {
-        const isBootstrappedAdmin = cleanEmail === 'argtamiss@gmail.com';
-        const displayName = (fbAccount.displayName || cleanEmail.split('@')[0] || 'Operator').trim();
+        const displayName = (fbResult.displayName || cleanEmail.split('@')[0] || 'Operator').trim();
         user = {
-          id: fbAccount.localId,
+          id: fbResult.localId,
           name: displayName,
           email: cleanEmail,
           phone: '01700-000000',
           password_hash: hashPassword(crypto.randomBytes(24).toString('hex')),
-          role: isBootstrappedAdmin ? 'admin' : 'operator',
+          role: allowedAdmin ? 'admin' : 'operator',
           status: 'active',
-          business_name: isBootstrappedAdmin ? 'Raihan WiFi Zone HQ' : `${displayName} WiFi Zone`,
+          business_name: allowedAdmin ? 'Raihan WiFi Zone HQ' : `${displayName} WiFi Zone`,
           bkash_number: '01700-000000',
           nagad_number: '01700-000000',
           created_at: now.toISOString(),
@@ -334,6 +359,9 @@ async function startServer() {
           last_tested_at: null,
           last_update_offset: 0,
         });
+      } else {
+        // Keep role strictly synchronized with Super Admin allowlist
+        user.role = allowedAdmin ? 'admin' : 'operator';
       }
 
       if (user.status !== 'active') {
@@ -354,6 +382,113 @@ async function startServer() {
       console.error('Google auth verification error:', err);
       return res.status(500).json({ error: 'Could not verify Google authentication.' });
     }
+  });
+
+  app.post('/api/auth/switch-super-admin', requireAuth, rateLimit(20), async (req: AuthedRequest, res) => {
+    const { username, gmail, idToken } = req.body as {
+      username?: string;
+      gmail?: string;
+      idToken?: string;
+    };
+    const cleanGmail = (gmail || '').trim().toLowerCase();
+    const cleanUsername = (username || '').trim().toLowerCase();
+    if (!cleanGmail || !cleanUsername) {
+      return res.status(400).json({ error: 'Both Super Admin Username and Gmail are required.' });
+    }
+
+    const db = getDb();
+    const entry = (db.super_admins || []).find(
+      (sa) => sa.email.trim().toLowerCase() === cleanGmail && sa.username.trim().toLowerCase() === cleanUsername
+    );
+    if (!entry) {
+      return res.status(403).json({
+        error: 'Access denied: Username or Super Admin Gmail is not on the authorized allowlist.',
+      });
+    }
+
+    // Verify Google identity ownership for the entered Super Admin Gmail
+    let verifiedDisplayName = entry.username;
+    let verifiedUid: string | null = null;
+    const callerEmail = req.authUser!.email.trim().toLowerCase();
+    if (callerEmail !== cleanGmail) {
+      if (!idToken || typeof idToken !== 'string') {
+        return res.status(401).json({
+          error: `Please verify ownership of ${cleanGmail} with Google Sign-In.`,
+          requires_google_verify: true,
+        });
+      }
+      const fbResult = await verifyFirebaseIdToken(idToken);
+      if ('error' in fbResult) {
+        return res.status(fbResult.status).json({ error: fbResult.error });
+      }
+      if (fbResult.email !== cleanGmail) {
+        return res.status(403).json({
+          error: `Signed-in Google account (${fbResult.email}) does not match ${cleanGmail}.`,
+        });
+      }
+      verifiedDisplayName = fbResult.displayName || entry.username;
+      verifiedUid = fbResult.localId;
+    }
+
+    const now = new Date();
+    let adminUser = db.users.find((u) => u.email.toLowerCase() === cleanGmail);
+    if (!adminUser) {
+      adminUser = {
+        id: verifiedUid || generateId('usr_sa'),
+        name: verifiedDisplayName,
+        email: cleanGmail,
+        phone: '01700-000000',
+        password_hash: hashPassword(crypto.randomBytes(24).toString('hex')),
+        role: 'admin',
+        status: 'active',
+        business_name: 'Raihan WiFi Zone HQ',
+        bkash_number: '01711-000999',
+        nagad_number: '01811-000999',
+        created_at: now.toISOString(),
+      };
+      db.users.push(adminUser);
+      db.wifi_packages.push(...createDefaultWifiPackagesForUser(adminUser.id));
+
+      const topPlan = db.plans[db.plans.length - 1] || db.plans[0];
+      if (topPlan) {
+        db.subscriptions.push({
+          id: generateId('sub'),
+          user_id: adminUser.id,
+          plan_id: topPlan.id,
+          starts_at: now.toISOString(),
+          ends_at: new Date(now.getTime() + 365 * 86400 * 1000).toISOString(),
+          vouchers_used_this_cycle: 0,
+          status: 'active',
+        });
+      }
+
+      db.telegram_configs.push({
+        id: generateId('tg'),
+        user_id: adminUser.id,
+        bot_token: '',
+        chat_id: '',
+        notify_router_offline: true,
+        notify_voucher_used: true,
+        notify_subscription_expiry: true,
+        is_active: false,
+        last_tested_at: null,
+        last_update_offset: 0,
+      });
+    } else {
+      adminUser.role = 'admin';
+      adminUser.status = 'active';
+    }
+
+    const token = crypto.randomBytes(24).toString('hex');
+    db.auth_tokens.push({
+      token,
+      user_id: adminUser.id,
+      created_at: now.toISOString(),
+      expires_at: new Date(now.getTime() + 7 * 86400 * 1000).toISOString(),
+    });
+    saveDb(db);
+
+    return res.json({ token, user: sanitizeUser(adminUser) });
   });
 
   app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
@@ -757,6 +892,7 @@ async function startServer() {
       base_url: baseUrl,
       bkash_number: req.authUser!.bkash_number,
       nagad_number: req.authUser!.nagad_number,
+      auto_delete_expired_vouchers: Boolean(req.authUser!.auto_delete_expired_vouchers),
       subscription: activeSub,
       plan,
       plans: db.plans,
@@ -1011,6 +1147,54 @@ async function startServer() {
     return res.status(201).json({ vouchers: created });
   });
 
+  app.put('/api/operator/voucher-settings', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const uid = req.authUser!.id;
+    const user = db.users.find((u) => u.id === uid);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const enabled = Boolean(req.body?.auto_delete_expired_vouchers);
+    user.auto_delete_expired_vouchers = enabled;
+
+    let deletedIds: string[] = [];
+    if (enabled) {
+      const nowMs = Date.now();
+      const expired = db.vouchers.filter(
+        (v) =>
+          v.user_id === uid &&
+          (v.status === 'expired' || (v.expires_at && new Date(v.expires_at).getTime() <= nowMs))
+      );
+      if (expired.length > 0) {
+        const expSet = new Set(expired.map((v) => v.id));
+        deletedIds = [...expSet];
+        db.vouchers = db.vouchers.filter((v) => !expSet.has(v.id));
+        db.hotspot_sessions = db.hotspot_sessions.filter((s) => !expSet.has(s.voucher_id));
+      }
+    }
+    saveDb(db);
+    return res.json({
+      auto_delete_expired_vouchers: enabled,
+      deleted_ids: deletedIds,
+      deleted_count: deletedIds.length,
+    });
+  });
+
+  app.post('/api/operator/vouchers/purge-expired', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const uid = req.authUser!.id;
+    const nowMs = Date.now();
+    const expired = db.vouchers.filter(
+      (v) =>
+        v.user_id === uid &&
+        (v.status === 'expired' || (v.expires_at && new Date(v.expires_at).getTime() <= nowMs))
+    );
+    const expSet = new Set(expired.map((v) => v.id));
+    db.vouchers = db.vouchers.filter((v) => !expSet.has(v.id));
+    db.hotspot_sessions = db.hotspot_sessions.filter((s) => !expSet.has(s.voucher_id));
+    saveDb(db);
+    return res.json({ deleted_ids: [...expSet], deleted_count: expSet.size });
+  });
+
   app.delete('/api/operator/vouchers/:id', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const uid = req.authUser!.id;
@@ -1187,12 +1371,22 @@ async function startServer() {
       .filter((o) => o.status === 'approved')
       .reduce((sum, o) => sum + o.amount_bdt, 0);
 
+    const routers = db.routers.map((r) => {
+      const owner = db.users.find((u) => u.id === r.user_id);
+      return {
+        ...r,
+        operator_name: owner?.business_name || owner?.name || 'Operator',
+      };
+    });
+
     return res.json({
       users,
       payments,
       wifi_orders,
       plans: db.plans,
       router_models: db.router_models,
+      super_admins: db.super_admins || [],
+      routers,
       analytics: {
         total_operators: db.users.filter((u) => u.role === 'operator').length,
         total_routers: db.routers.length,
@@ -1204,6 +1398,53 @@ async function startServer() {
         active_sessions: db.hotspot_sessions.filter((s) => s.is_active).length,
       },
     });
+  });
+
+  app.get('/api/admin/super-admins', requireAuth, requireAdmin, (_req, res) => {
+    const db = getDb();
+    return res.json({ super_admins: db.super_admins || [] });
+  });
+
+  app.post('/api/admin/super-admins', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+    const { email, username } = req.body as { email?: string; username?: string };
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanUsername = (username || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanUsername || cleanUsername.length < 3) {
+      return res.status(400).json({ error: 'Valid Gmail address and username (min 3 chars) are required.' });
+    }
+    const db = getDb();
+    db.super_admins = db.super_admins || [];
+    if (db.super_admins.some((sa) => sa.email.toLowerCase() === cleanEmail)) {
+      return res.status(409).json({ error: 'This Gmail is already on the Super Admin allowlist.' });
+    }
+    const entry = {
+      email: cleanEmail,
+      username: cleanUsername,
+      added_by: req.authUser!.email,
+      created_at: new Date().toISOString(),
+    };
+    db.super_admins.push(entry);
+    const existingUser = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existingUser) {
+      existingUser.role = 'admin';
+    }
+    saveDb(db);
+    return res.status(201).json({ entry });
+  });
+
+  app.delete('/api/admin/super-admins/:email', requireAuth, requireAdmin, (req, res) => {
+    const targetEmail = decodeURIComponent(req.params.email || '').trim().toLowerCase();
+    if (targetEmail === 'argtamiss@gmail.com') {
+      return res.status(403).json({ error: 'Primary Super Admin (argtamiss@gmail.com) cannot be removed.' });
+    }
+    const db = getDb();
+    db.super_admins = (db.super_admins || []).filter((sa) => sa.email.toLowerCase() !== targetEmail);
+    const existingUser = db.users.find((u) => u.email.toLowerCase() === targetEmail);
+    if (existingUser) {
+      existingUser.role = 'operator';
+    }
+    saveDb(db);
+    return res.json({ ok: true });
   });
 
   app.post('/api/admin/payments/:id/review', requireAuth, requireAdmin, (req, res) => {

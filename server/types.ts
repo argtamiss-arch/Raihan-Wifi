@@ -16,6 +16,14 @@ export interface User {
   business_name: string;
   bkash_number: string;
   nagad_number: string;
+  auto_delete_expired_vouchers?: boolean;
+  created_at: string;
+}
+
+export interface SuperAdminEntry {
+  email: string;
+  username: string;
+  added_by: string;
   created_at: string;
 }
 
@@ -186,4 +194,5 @@ export interface DatabaseSchema {
   hotspot_sessions: HotspotSession[];
   telegram_configs: TelegramConfig[];
   auth_tokens: AuthToken[];
+  super_admins: SuperAdminEntry[];
 }

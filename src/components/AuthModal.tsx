@@ -297,29 +297,22 @@ export function AuthModal({
           </form>
 
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Instant Sandbox Access (Pre-seeded Tenants)
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => quickLogin('raihan@raihanwifi.com', 'Operator@1234')}
-                className="flex items-center justify-center gap-2 h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap"
-              >
-                <Wifi className="w-3.5 h-3.5 text-emerald-600" />
-                Operator Demo
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => quickLogin('admin@raihanwifi.com', 'Admin@1234')}
-                className="flex items-center justify-center gap-2 h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
-                Super Admin
-              </button>
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>Quick Operator Sandbox</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Super Admin: Verified Gmail only
+              </span>
             </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => quickLogin('raihan@raihanwifi.com', 'Operator@1234')}
+              className="w-full flex items-center justify-center gap-2 h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap"
+            >
+              <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+              Operator Admin Demo (raihan@raihanwifi.com)
+            </button>
           </div>
         </div>
       </div>

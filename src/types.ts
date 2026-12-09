@@ -10,6 +10,14 @@ export interface AuthUser {
   business_name: string;
   bkash_number?: string;
   nagad_number?: string;
+  auto_delete_expired_vouchers?: boolean;
+  created_at: string;
+}
+
+export interface SuperAdminEntry {
+  email: string;
+  username: string;
+  added_by: string;
   created_at: string;
 }
 
@@ -167,6 +175,7 @@ export interface OperatorOverview {
   base_url: string;
   bkash_number: string;
   nagad_number: string;
+  auto_delete_expired_vouchers?: boolean;
   subscription: Subscription | null;
   plan: Plan | null;
   plans: Plan[];
@@ -199,6 +208,8 @@ export interface AdminOverview {
   wifi_orders: WifiPurchaseOrder[];
   plans: Plan[];
   router_models: RouterModel[];
+  super_admins?: SuperAdminEntry[];
+  routers?: (RouterDevice & { operator_name?: string })[];
   analytics: {
     total_operators: number;
     total_routers: number;

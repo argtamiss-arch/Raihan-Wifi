@@ -25,12 +25,16 @@ import {
   Menu,
   X,
   ArrowLeft,
+  ShieldCheck,
 } from 'lucide-react';
-import { apiFetch, formatRelativeTime, formatValidity } from '../lib/api';
+import { signInWithPopup } from 'firebase/auth';
+import { apiFetch, formatRelativeTime, formatValidity, setStoredToken } from '../lib/api';
 import {
+  auth,
   deleteRouterFromFirestore,
   deleteVoucherFromFirestore,
   deleteWifiPackageFromFirestore,
+  googleProvider,
   syncPaymentNumbersToFirestore,
   syncPaymentToFirestore,
   syncRouterToFirestore,
@@ -68,6 +72,7 @@ interface OperatorDashboardProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onBackToLanding: () => void;
+  onSwitchToSuperAdmin?: (adminUser: AuthUser) => void;
   onLogout: () => void;
 }
 
@@ -77,6 +82,7 @@ export function OperatorDashboard({
   darkMode,
   onToggleDarkMode,
   onBackToLanding,
+  onSwitchToSuperAdmin,
   onLogout,
 }: OperatorDashboardProps) {
   const [tab, setTab] = useState<TabId>('overview');
@@ -124,6 +130,15 @@ export function OperatorDashboard({
   const [voucherFilter, setVoucherFilter] = useState<'all' | 'unused' | 'active' | 'expired'>('all');
   const [voucherSearch, setVoucherSearch] = useState('');
   const [printMode, setPrintMode] = useState<'none' | 'thermal' | 'a4'>('none');
+  const [autoDeleteExpired, setAutoDeleteExpired] = useState(Boolean(user.auto_delete_expired_vouchers));
+  const [purgingExpired, setPurgingExpired] = useState(false);
+
+  // Super Admin switch modal
+  const [saModalOpen, setSaModalOpen] = useState(false);
+  const [saUsername, setSaUsername] = useState('');
+  const [saGmail, setSaGmail] = useState('');
+  const [saError, setSaError] = useState('');
+  const [saLoading, setSaLoading] = useState(false);
 
   // Billing form
   const [payPlanId, setPayPlanId] = useState('plan_growth');
@@ -156,6 +171,7 @@ export function OperatorDashboard({
       setData(res);
       setBkashNum(res.bkash_number || '');
       setNagadNum(res.nagad_number || '');
+      setAutoDeleteExpired(Boolean(res.auto_delete_expired_vouchers));
       setBotToken(res.telegram.bot_token || '');
       setChatId(res.telegram.chat_id || '');
       setNotifyOffline(res.telegram.notify_router_offline);
@@ -391,6 +407,103 @@ export function OperatorDashboard({
       await loadOverview();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to delete voucher');
+    }
+  }
+
+  async function handleToggleAutoDelete(nextValue: boolean) {
+    setAutoDeleteExpired(nextValue);
+    try {
+      const res = await apiFetch<{
+        auto_delete_expired_vouchers: boolean;
+        deleted_ids: string[];
+        deleted_count: number;
+      }>('/api/operator/voucher-settings', {
+        method: 'PUT',
+        body: JSON.stringify({ auto_delete_expired_vouchers: nextValue }),
+      });
+      if (firebaseUid && res.deleted_ids?.length) {
+        for (const vid of res.deleted_ids) {
+          handleAsyncFirestore(deleteVoucherFromFirestore(firebaseUid, vid));
+        }
+      }
+      showToast(
+        nextValue
+          ? `Auto-Delete Expired enabled${res.deleted_count ? ` (${res.deleted_count} expired purged)` : ''}`
+          : 'Auto-Delete Expired turned off'
+      );
+      await loadOverview();
+    } catch (err) {
+      setAutoDeleteExpired(!nextValue);
+      showToast(err instanceof Error ? err.message : 'Could not update auto-delete setting');
+    }
+  }
+
+  async function handlePurgeExpiredNow() {
+    setPurgingExpired(true);
+    try {
+      const res = await apiFetch<{ deleted_ids: string[]; deleted_count: number }>(
+        '/api/operator/vouchers/purge-expired',
+        { method: 'POST' }
+      );
+      if (firebaseUid && res.deleted_ids?.length) {
+        for (const vid of res.deleted_ids) {
+          handleAsyncFirestore(deleteVoucherFromFirestore(firebaseUid, vid));
+        }
+      }
+      showToast(
+        res.deleted_count > 0
+          ? `Deleted ${res.deleted_count} expired voucher(s)`
+          : 'No expired vouchers to remove'
+      );
+      await loadOverview();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to purge expired vouchers');
+    } finally {
+      setPurgingExpired(false);
+    }
+  }
+
+  async function handleSwitchSuperAdminSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaError('');
+    const targetGmail = saGmail.trim().toLowerCase();
+    const targetUsername = saUsername.trim();
+    if (!targetUsername || !targetGmail) {
+      setSaError('Enter both Super Admin Username and Gmail address.');
+      return;
+    }
+
+    setSaLoading(true);
+    try {
+      let idToken: string | undefined;
+      if (user.email.trim().toLowerCase() !== targetGmail) {
+        const cred = await signInWithPopup(auth, googleProvider);
+        const googleEmail = (cred.user.email || '').trim().toLowerCase();
+        if (googleEmail !== targetGmail) {
+          setSaError(`Google account (${googleEmail}) does not match ${targetGmail}.`);
+          setSaLoading(false);
+          return;
+        }
+        idToken = await cred.user.getIdToken();
+      }
+
+      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/switch-super-admin', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: targetUsername,
+          gmail: targetGmail,
+          idToken,
+        }),
+      });
+      setStoredToken(res.token);
+      setSaModalOpen(false);
+      setSaUsername('');
+      setSaGmail('');
+      onSwitchToSuperAdmin?.(res.user);
+    } catch (err) {
+      setSaError(err instanceof Error ? err.message : 'Super Admin verification failed');
+    } finally {
+      setSaLoading(false);
     }
   }
 
@@ -639,11 +752,25 @@ export function OperatorDashboard({
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
           <div className="text-xs">
             <div className="font-semibold text-slate-900 dark:text-white truncate">{user.business_name}</div>
             <div className="text-slate-500 dark:text-slate-400 truncate mt-0.5">{user.email}</div>
           </div>
+          {onSwitchToSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setSaError('');
+                if (user.role === 'admin') setSaGmail(user.email);
+                setSaModalOpen(true);
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 dark:bg-slate-800 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Super Admin
+            </button>
+          )}
           <button
             type="button"
             onClick={onBackToLanding}
@@ -722,6 +849,20 @@ export function OperatorDashboard({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            {onSwitchToSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSaError('');
+                  if (user.role === 'admin') setSaGmail(user.email);
+                  setSaModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                Super Admin
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleDarkMode}
@@ -1327,11 +1468,40 @@ export function OperatorDashboard({
                 </div>
               </form>
 
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    1. MAC দিলে কী হয়?
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                    রাউটারের ফিজিক্যাল MAC অ্যাড্রেস দিলে সিস্টেম ওই রাউটারের জন্য ইউনিক <code className="font-mono text-emerald-600 dark:text-emerald-400">device_token</code> ও আলাদা পোর্টাল URL তৈরি করে।
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    2. রাউটারে URL কীভাবে আসে?
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                    OpenWrt SSH-এ কমান্ড চালালে <code className="font-mono">/www/cgi-bin/raihan-portal</code> তৈরি হয় এবং <code className="font-mono">uhttpd</code> যেকোনো ক্যাপটিভ পোর্টাল রিকোয়েস্ট লোকাল URL-এ পাঠায়।
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    3. ওয়াইফাই ক্লিক করলেই পোর্টাল
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                    কাস্টমার WiFi কানেক্ট করলেই প্রথমে <strong>ভাউচার কোড</strong> ঘর ও নিচেই <strong>প্যাকেজ/বিকাশ-নগদ</strong> পেজ পায়; Telegram Approve-এ ফায়ারওয়াল MAC আনলক হয়।
+                  </p>
+                </div>
+              </div>
+
               <div className="space-y-4">
                 {data.routers.map((router) => {
                   const wgetCmd = `wget -qO- --no-check-certificate ${data.base_url}/install/${router.device_token}.sh | sh`;
                   const curlCmd = `curl -fsSLk ${data.base_url}/install/${router.device_token}.sh | sh`;
                   const activeCmd = cmdFlavor === 'wget' ? wgetCmd : curlCmd;
+                  const localPortalUrl = `http://${router.lan_ip || '192.168.1.1'}/cgi-bin/raihan-portal`;
+                  const cloudPortalUrl = `${data.base_url}/portal/${router.device_token}`;
 
                   return (
                     <div
@@ -1394,6 +1564,35 @@ export function OperatorDashboard({
                             aria-label="Delete router"
                           >
                             <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-slate-500">Router Local Portal URL (LAN)</div>
+                            <div className="font-mono text-slate-900 dark:text-slate-100 truncate">{localPortalUrl}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyText(`local_${router.id}`, localPortalUrl)}
+                            className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:bg-white dark:hover:bg-slate-800 shrink-0"
+                          >
+                            {copiedId === `local_${router.id}` ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-slate-500">Cloud Portal URL (Token: {router.device_token})</div>
+                            <div className="font-mono text-emerald-700 dark:text-emerald-400 truncate">{cloudPortalUrl}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyText(`cloud_${router.id}`, cloudPortalUrl)}
+                            className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:bg-white dark:hover:bg-slate-800 shrink-0"
+                          >
+                            {copiedId === `cloud_${router.id}` ? 'Copied' : 'Copy'}
                           </button>
                         </div>
                       </div>
@@ -1575,61 +1774,85 @@ export function OperatorDashboard({
               </form>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 w-fit">
-                    {(['all', 'unused', 'active', 'expired'] as const).map((status) => (
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 w-fit">
+                      {(['all', 'unused', 'active', 'expired'] as const).map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          onClick={() => setVoucherFilter(status)}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-md capitalize transition-colors ${
+                            voucherFilter === status
+                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={voucherSearch}
+                        onChange={(e) => setVoucherSearch(e.target.value)}
+                        placeholder="Search code..."
+                        className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
+                      />
                       <button
-                        key={status}
                         type="button"
-                        onClick={() => setVoucherFilter(status)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-md capitalize transition-colors ${
-                          voucherFilter === status
-                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                            : 'text-slate-600 dark:text-slate-400'
-                        }`}
+                        onClick={() => {
+                          setPrintMode('thermal');
+                          setTimeout(() => window.print(), 100);
+                        }}
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
-                        {status}
+                        <Printer className="w-3.5 h-3.5" />
+                        58mm Thermal
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrintMode('a4');
+                          setTimeout(() => window.print(), 100);
+                        }}
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Print A4
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportVouchersCsv}
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold hover:bg-slate-800"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        CSV
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={voucherSearch}
-                      onChange={(e) => setVoucherSearch(e.target.value)}
-                      placeholder="Search code..."
-                      className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
-                    />
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                    <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-700 dark:text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={autoDeleteExpired}
+                        onChange={(e) => handleToggleAutoDelete(e.target.checked)}
+                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                      />
+                      <span>Auto-Delete Expired Vouchers (মেয়াদ শেষ হলে অটোমেটিক ডিলিট)</span>
+                    </label>
+
                     <button
                       type="button"
-                      onClick={() => {
-                        setPrintMode('thermal');
-                        setTimeout(() => window.print(), 100);
-                      }}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                      disabled={purgingExpired}
+                      onClick={handlePurgeExpiredNow}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 font-semibold hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
                     >
-                      <Printer className="w-3.5 h-3.5" />
-                      58mm Thermal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPrintMode('a4');
-                        setTimeout(() => window.print(), 100);
-                      }}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      Print A4
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exportVouchersCsv}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold hover:bg-slate-800"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      CSV
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete Expired Now ({data.vouchers.filter((v) => v.status === 'expired').length})
                     </button>
                   </div>
                 </div>
@@ -2130,6 +2353,89 @@ export function OperatorDashboard({
             <pre className="p-4 bg-slate-950 text-emerald-200 font-mono text-xs overflow-auto flex-1">
               {scriptPreview.content}
             </pre>
+          </div>
+        </div>
+      )}
+
+      {saModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sa-switch-title"
+        >
+          <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <h2 id="sa-switch-title" className="text-sm font-bold text-slate-900 dark:text-white">
+                  Super Admin Verification
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSaModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSwitchSuperAdminSubmit} className="p-5 space-y-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Enter your authorized Super Admin Username and Gmail address. Only allowlisted Super Admin Gmail accounts can open the Super Admin Console.
+              </p>
+
+              {saError && (
+                <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                  {saError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Super Admin Username
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={saUsername}
+                  onChange={(e) => setSaUsername(e.target.value)}
+                  placeholder="Enter Super Admin username"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Super Admin Gmail Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={saGmail}
+                  onChange={(e) => setSaGmail(e.target.value)}
+                  placeholder="example@gmail.com"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSaModalOpen(false)}
+                  className="h-10 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saLoading}
+                  className="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60"
+                >
+                  {saLoading ? 'Verifying...' : 'Verify & Open Super Admin'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

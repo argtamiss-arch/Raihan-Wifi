@@ -653,6 +653,14 @@ function buildSeedDatabase(): DatabaseSchema {
     hotspot_sessions,
     telegram_configs,
     auth_tokens: [],
+    super_admins: [
+      {
+        email: 'argtamiss@gmail.com',
+        username: 'raihan_super',
+        added_by: 'system',
+        created_at: iso(-60 * 86400 * 1000),
+      },
+    ],
   };
 }
 
@@ -684,6 +692,17 @@ export function getDb(): DatabaseSchema {
     }
     if (!parsed.wifi_orders) {
       parsed.wifi_orders = [];
+      dirty = true;
+    }
+    if (!parsed.super_admins || parsed.super_admins.length === 0) {
+      parsed.super_admins = [
+        {
+          email: 'argtamiss@gmail.com',
+          username: 'raihan_super',
+          added_by: 'system',
+          created_at: new Date().toISOString(),
+        },
+      ];
       dirty = true;
     }
     for (const u of parsed.users || []) {

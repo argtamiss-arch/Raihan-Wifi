@@ -364,6 +364,24 @@ export function runMaintenanceJobs(): {
     }
   }
 
+  const autoDeleteUsers = new Set(
+    db.users.filter((u) => u.auto_delete_expired_vouchers).map((u) => u.id)
+  );
+  let autoDeletedVouchers = 0;
+  if (autoDeleteUsers.size > 0) {
+    const before = db.vouchers.length;
+    const removedVoucherIds = new Set(
+      db.vouchers
+        .filter((v) => v.status === 'expired' && autoDeleteUsers.has(v.user_id))
+        .map((v) => v.id)
+    );
+    if (removedVoucherIds.size > 0) {
+      db.vouchers = db.vouchers.filter((v) => !removedVoucherIds.has(v.id));
+      db.hotspot_sessions = db.hotspot_sessions.filter((s) => !removedVoucherIds.has(s.voucher_id));
+      autoDeletedVouchers = before - db.vouchers.length;
+    }
+  }
+
   for (const session of db.hotspot_sessions) {
     if (session.is_active && new Date(session.expires_at).getTime() <= now) {
       session.is_active = false;
@@ -383,7 +401,7 @@ export function runMaintenanceJobs(): {
     }
   }
 
-  if (markedOffline || expiredVouchers || expiredSessions || expiredSubscriptions) {
+  if (markedOffline || expiredVouchers || autoDeletedVouchers || expiredSessions || expiredSubscriptions) {
     saveDb(db);
   }
 

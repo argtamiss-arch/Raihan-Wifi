@@ -28,9 +28,10 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [firebaseReady, setFirebaseReady] = useState(false);
   const [view, setView] = useState<'landing' | 'console'>('landing');
+  const [activePanel, setActivePanel] = useState<'admin' | 'operator'>('operator');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [initializing, setInitializing] = useState(true);
+  const [initializing, setInitializing] = useState(() => Boolean(getStoredToken()));
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
@@ -56,6 +57,20 @@ export default function App() {
 
   useEffect(() => {
     async function bootstrap() {
+      const token = getStoredToken();
+      if (token) {
+        try {
+          const me = await apiFetch<{ user: AuthUser }>('/api/auth/me');
+          setUser(me.user);
+          setActivePanel(me.user.role === 'admin' ? 'admin' : 'operator');
+          setView('console');
+        } catch {
+          setStoredToken(null);
+        } finally {
+          setInitializing(false);
+        }
+      }
+
       try {
         const catalog = await apiFetch<{
           plans: Plan[];
@@ -68,18 +83,6 @@ export default function App() {
       } catch {
         // fallback catalog already loaded for static hosting (e.g. GitHub Pages)
       }
-
-      const token = getStoredToken();
-      if (token) {
-        try {
-          const me = await apiFetch<{ user: AuthUser }>('/api/auth/me');
-          setUser(me.user);
-          setView('console');
-        } catch {
-          setStoredToken(null);
-        }
-      }
-      setInitializing(false);
     }
 
     void bootstrap();
@@ -100,6 +103,7 @@ export default function App() {
     }
     setStoredToken(null);
     setUser(null);
+    setActivePanel('operator');
     setView('landing');
   }
 
@@ -114,13 +118,14 @@ export default function App() {
   }
 
   if (view === 'console' && user) {
-    if (user.role === 'admin') {
+    if (user.role === 'admin' && activePanel === 'admin') {
       return (
         <AdminDashboard
           user={user}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((d) => !d)}
           onBackToLanding={() => setView('landing')}
+          onSwitchToOperator={() => setActivePanel('operator')}
           onLogout={handleLogout}
         />
       );
@@ -133,6 +138,10 @@ export default function App() {
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         onBackToLanding={() => setView('landing')}
+        onSwitchToSuperAdmin={(adminUser) => {
+          setUser(adminUser);
+          setActivePanel('admin');
+        }}
         onLogout={handleLogout}
       />
     );
@@ -159,6 +168,7 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         onSuccess={(authedUser) => {
           setUser(authedUser);
+          setActivePanel(authedUser.role === 'admin' ? 'admin' : 'operator');
           setAuthModalOpen(false);
           setView('console');
         }}

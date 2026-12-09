@@ -17,17 +17,21 @@ import {
   Search,
   Menu,
   X,
+  KeyRound,
+  Trash2,
+  Wifi,
 } from 'lucide-react';
 import { apiFetch, formatRelativeTime } from '../lib/api';
 import type { AdminOverview, AuthUser } from '../types';
 
-type AdminTab = 'overview' | 'payments' | 'wifi_orders' | 'operators' | 'models' | 'plans';
+type AdminTab = 'overview' | 'payments' | 'wifi_orders' | 'operators' | 'models' | 'plans' | 'super_admins';
 
 interface AdminDashboardProps {
   user: AuthUser;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onBackToLanding: () => void;
+  onSwitchToOperator: () => void;
   onLogout: () => void;
 }
 
@@ -36,6 +40,7 @@ export function AdminDashboard({
   darkMode,
   onToggleDarkMode,
   onBackToLanding,
+  onSwitchToOperator,
   onLogout,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -53,6 +58,10 @@ export function AdminDashboard({
   const [flashMb, setFlashMb] = useState(8);
   const [arch, setArch] = useState('ramips/mt7621');
   const [fwUrl, setFwUrl] = useState('https://firmware-selector.openwrt.org/');
+
+  // Super Admin allowlist form
+  const [newSaEmail, setNewSaEmail] = useState('');
+  const [newSaUsername, setNewSaUsername] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -158,6 +167,34 @@ export function AdminDashboard({
     }
   }
 
+  async function handleAddSuperAdmin(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/admin/super-admins', {
+        method: 'POST',
+        body: JSON.stringify({ email: newSaEmail, username: newSaUsername }),
+      });
+      setNewSaEmail('');
+      setNewSaUsername('');
+      showToast('Authorized Super Admin Gmail added');
+      await loadAdmin();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to add Super Admin');
+    }
+  }
+
+  async function handleRemoveSuperAdmin(email: string) {
+    try {
+      await apiFetch(`/api/admin/super-admins/${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+      });
+      showToast(`Removed ${email} from Super Admin allowlist`);
+      await loadAdmin();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to remove Super Admin');
+    }
+  }
+
   const filteredOperators = useMemo(() => {
     if (!data) return [];
     const q = searchQuery.trim().toLowerCase();
@@ -198,9 +235,10 @@ export function AdminDashboard({
     { id: 'overview', label: 'Executive Overview', icon: LayoutDashboard },
     { id: 'payments', label: 'Plan Verifications', icon: CreditCard, count: data.analytics.pending_payments },
     { id: 'wifi_orders', label: 'Client WiFi Orders', icon: Package, count: data.analytics.pending_wifi_orders },
-    { id: 'operators', label: 'Operators', icon: Users },
+    { id: 'operators', label: 'Operators & Routers', icon: Users },
     { id: 'models', label: 'OpenWrt Hardware', icon: RouterIcon },
     { id: 'plans', label: 'SaaS Plans', icon: Sliders },
+    { id: 'super_admins', label: 'Super Admin Access', icon: KeyRound },
   ];
 
   const activeLabel = navItems.find((n) => n.id === tab)?.label || 'Overview';
@@ -255,11 +293,19 @@ export function AdminDashboard({
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
           <div className="text-xs">
             <div className="font-semibold text-slate-900 dark:text-white truncate">{user.name}</div>
             <div className="text-slate-500 dark:text-slate-400 truncate mt-0.5">{user.email}</div>
           </div>
+          <button
+            type="button"
+            onClick={onSwitchToOperator}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white transition-colors"
+          >
+            <Wifi className="w-3.5 h-3.5" />
+            Operator Admin Panel
+          </button>
           <button
             type="button"
             onClick={onBackToLanding}
@@ -338,6 +384,14 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onSwitchToOperator}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <Wifi className="w-3.5 h-3.5" />
+              Operator Panel
+            </button>
             <button
               type="button"
               onClick={onToggleDarkMode}
@@ -731,6 +785,53 @@ export function AdminDashboard({
                   </table>
                 </div>
               </div>
+
+              {data.routers && data.routers.length > 0 && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+                  <div className="p-4 border-b border-slate-200 dark:border-slate-800">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Registered OpenWrt Routers &amp; MAC Fleet
+                    </h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs font-semibold text-slate-500">
+                          <th className="py-2.5 px-4">Operator / Router</th>
+                          <th className="py-2.5 px-4">MAC Address</th>
+                          <th className="py-2.5 px-4">LAN IP &amp; Local URL</th>
+                          <th className="py-2.5 px-4">Device Token</th>
+                          <th className="py-2.5 px-4">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                        {data.routers.map((r) => (
+                          <tr key={r.id}>
+                            <td className="py-2.5 px-4">
+                              <div className="font-semibold">{r.name}</div>
+                              <div className="text-[11px] text-slate-500">{r.operator_name}</div>
+                            </td>
+                            <td className="py-2.5 px-4 font-mono">{r.mac_address}</td>
+                            <td className="py-2.5 px-4 font-mono">
+                              http://{r.lan_ip}/cgi-bin/raihan-portal
+                            </td>
+                            <td className="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400">
+                              {r.device_token}
+                            </td>
+                            <td className="py-2.5 px-4 font-semibold capitalize">
+                              {r.status === 'online' ? (
+                                <span className="text-emerald-600">Online</span>
+                              ) : (
+                                <span className="text-slate-500">Offline</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -847,6 +948,97 @@ export function AdminDashboard({
               {data.plans.map((p) => (
                 <PlanEditorCard key={p.id} plan={p} onSave={handleUpdatePlan} />
               ))}
+            </div>
+          )}
+
+          {/* SUPER ADMIN GMAIL ALLOWLIST */}
+          {tab === 'super_admins' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleAddSuperAdmin}
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+              >
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    Super Admin Gmail Allowlist &amp; Username Credentials
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Only Gmail accounts listed below can access the Super Admin Console or switch from the Operator Panel using their Username + Gmail.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="email"
+                    required
+                    value={newSaEmail}
+                    onChange={(e) => setNewSaEmail(e.target.value)}
+                    placeholder="Authorized Gmail (e.g. partner@gmail.com)"
+                    className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    value={newSaUsername}
+                    onChange={(e) => setNewSaUsername(e.target.value)}
+                    placeholder="Username (e.g. partner_admin)"
+                    className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Super Admin Gmail
+                  </button>
+                </div>
+              </form>
+
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs font-semibold text-slate-500">
+                        <th className="py-3 px-4">Gmail Address</th>
+                        <th className="py-3 px-4">Username (Panel Switch)</th>
+                        <th className="py-3 px-4">Added By</th>
+                        <th className="py-3 px-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                      {(data.super_admins || []).map((sa) => {
+                        const isPrimary = sa.email.toLowerCase() === 'argtamiss@gmail.com';
+                        return (
+                          <tr key={sa.email}>
+                            <td className="py-3 px-4 font-semibold text-xs">{sa.email}</td>
+                            <td className="py-3 px-4 font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                              {sa.username}
+                            </td>
+                            <td className="py-3 px-4 text-xs text-slate-500">{sa.added_by}</td>
+                            <td className="py-3 px-4 text-right">
+                              {isPrimary ? (
+                                <span className="text-xs font-semibold text-emerald-600">
+                                  Primary Owner (Protected)
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSuperAdmin(sa.email)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Remove
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
         </main>
